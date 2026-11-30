@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070d18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>신화 랜덤 디펜스 · MYTHIC RANDOM DEFENSE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1a2e'/%3E%3Cpath d='M19 4 8 19h6l-2 9 12-16h-7l2-8Z' fill='%23f0cd85'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <canvas id="game" width="1600" height="900"></canvas>
+
+    <!-- ============ HUD ============ -->
+    <div id="hud">
+
+      <!-- select info card -->
+      <div id="unitCard" class="panel unit-card is-hidden">
+        <div class="uc-glow"></div>
+        <div class="uc-portrait"><img id="ucImg" alt=""></div>
+        <div class="uc-main">
+          <div class="uc-head">
+            <span id="ucName" class="uc-name">발드르</span>
+            <span id="ucTier" class="uc-tier">3단계</span>
+          </div>
+          <div id="ucRole" class="uc-role">느린 주기 · 단일 강타</div>
+          <div id="ucDesc" class="uc-desc">사거리 안 적 1기만 타격</div>
+          <div class="uc-stats">
+            <span id="ucDmg">공격 220</span><span class="dot">·</span>
+            <span id="ucRng">사거리 250</span>
+          </div>
+        </div>
+        <button id="sellBtn" class="uc-sell"><span>판매</span><b id="sellPrice">+180</b></button>
+      </div>
+
+      <!-- wave hud -->
+      <div id="waveHud" class="wave-hud">
+        <div class="wh-plate">
+          <div class="wh-wave"><span class="wh-k">WAVE</span><span id="waveNum" class="wh-n">1</span></div>
+          <div class="wh-chapter" id="chapterName">CHAPTER I · 올림포스 신전</div>
+        </div>
+        <div class="wh-side">
+          <div class="wh-timer"><span id="waveTimer">다음 웨이브 00:08</span></div>
+          <div class="wh-monsters">
+            <svg viewBox="0 0 24 24" class="skull"><path d="M12 2C7.6 2 4 5.4 4 9.6c0 2.2 1 4.2 2.6 5.5V18c0 .9.7 1.6 1.6 1.6h.6v1.1c0 .7.6 1.3 1.3 1.3h3.8c.7 0 1.3-.6 1.3-1.3v-1.1h.6c.9 0 1.6-.7 1.6-1.6v-2.9C19 14 20 12 20 9.6 20 5.4 16.4 2 12 2Zm-3.1 11.4a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm6.2 0a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z"/></svg>
+            <span id="aliveCount">0</span><span class="wh-cap">/ <span id="capCount">40</span></span>
+          </div>
+        </div>
+        <div class="wh-pips" id="wavePips"></div>
+      </div>
+
+      <!-- gold -->
+      <div id="goldHud" class="gold-hud">
+        <div class="coin"></div>
+        <span id="goldNum">0</span>
+        <span class="gold-inc" id="goldInc">+3/s</span>
+      </div>
+
+      <!-- boss bar -->
+      <div id="bossBar" class="boss-bar is-hidden">
+        <div class="bb-name" id="bossName">미노타우로스 · 군주</div>
+        <div class="bb-track"><div class="bb-fill" id="bossFill"></div></div>
+      </div>
+
+      <!-- bottom bar -->
+      <div id="bottomBar" class="bottom-bar">
+        <button id="oddsBtn" class="side-btn">
+          <span class="sb-title">확률 강화</span>
+          <span class="sb-lv" id="oddsLv">Lv.1</span>
+          <span class="sb-cost"><i class="mini-coin"></i><span id="oddsCost">250</span></span>
+        </button>
+
+        <button id="summonBtn" class="summon-btn">
+          <span class="sum-ring"></span>
+          <span class="sum-core">
+            <svg viewBox="0 0 48 48" class="sum-glyph"><path d="M27 4 12 27h9l-3 17 18-25h-10l1-15Z"/></svg>
+            <span class="sum-label">소환</span>
+          </span>
+          <span class="sum-cost"><i class="mini-coin"></i><span id="summonCost">100</span></span>
+        </button>
+
+        <div class="right-stack">
+          <button id="speedBtn" class="icon-btn"><span id="speedLabel">1x</span></button>
+          <button id="soundBtn" class="icon-btn"><svg viewBox="0 0 24 24" id="soundIcon"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8v2.1a7 7 0 0 1 0 11.8V20a9 9 0 0 0 0-16Z"/></svg></button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast"></div>
+      <div id="banner" class="banner"></div>
+      <div id="dragHint" class="drag-hint is-hidden">같은 영웅에게 놓으면 합성</div>
+    </div>
+
+    <!-- ============ START ============ -->
+    <div id="startOverlay" class="overlay start">
+      <div class="start-inner">
+        <div class="logo-emblem">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><path d="M66 18 36 62h18l-4 40 34-52H66l4-32Z"/></svg>
+        </div>
+        <h1 class="game-title">신화 랜덤 디펜스</h1>
+        <div class="game-sub">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
+        <p class="start-desc">신전에 소환된 영웅을 합성해 <b>신화 등급</b>으로 각성시키고,<br>외곽 트랙을 가득 채우려는 언데드 군단을 막아내세요.</p>
+        <div class="chips">
+          <span>⚔️ 소환 · 합성 · 신화 도박</span>
+          <span>🛡️ 40기 한도 서바이벌</span>
+          <span>🐂 보스 웨이브 · 챕터 진행</span>
+        </div>
+        <button id="startBtn" class="btn-gold big">신전 입장</button>
+        <div class="start-foot">가로 모드 · 터치/마우스 지원 · WebAudio 사운드</div>
+      </div>
+    </div>
+
+    <!-- ============ RESULT ============ -->
+    <div id="resultOverlay" class="overlay result is-hidden">
+      <div class="result-inner panel">
+        <div id="resultKicker" class="res-kicker">CHAPTER I</div>
+        <h2 id="resultTitle">승리</h2>
+        <p id="resultDesc">보스 처치 완료</p>
+        <div class="res-stats">
+          <div><span>도달 웨이브</span><b id="resWave">5</b></div>
+          <div><span>처치 수</span><b id="resKills">0</b></div>
+          <div><span>최고 등급</span><b id="resBest">3단계</b></div>
+        </div>
+        <div class="res-reward is-hidden" id="resReward">보상 · 골드 <b>+400</b> · 신화 소환 1회</div>
+        <button id="resultBtn" class="btn-gold">다음 챕터</button>
+      </div>
+    </div>
+
+    <!-- rotate hint -->
+    <div class="rotate-hint">
+      <svg viewBox="0 0 48 48"><path d="M14 20a10 10 0 0 1 17-7l3 3V8"/><path d="M34 28a10 10 0 0 1-17 7l-3-3v8"/></svg>
+      <span>가로로 돌려 주세요</span>
+    </div>
+  </div>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/manifest.js"></script>
+<script src="js/gods.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
