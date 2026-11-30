@@ -77,6 +77,12 @@
           <span class="sb-cost"><i class="mini-coin"></i><span id="oddsCost">250</span></span>
         </button>
 
+        <button id="recipeBtn" class="side-btn recipe-btn">
+          <span class="sb-title">조합표</span>
+          <span class="sb-lv">1~6단계</span>
+          <span class="sb-cost"><span>재료 조합</span></span>
+        </button>
+
         <button id="summonBtn" class="summon-btn">
           <span class="sum-ring"></span>
           <span class="sum-core">
@@ -95,6 +101,22 @@
       <div id="toast" class="toast"></div>
       <div id="banner" class="banner"></div>
       <div id="dragHint" class="drag-hint is-hidden">같은 영웅에게 놓으면 합성</div>
+    </div>
+
+    <!-- ============ RECIPE PANEL ============ -->
+    <div id="recipePanel" class="recipe-panel is-hidden">
+      <div class="rp-head">
+        <div class="rp-title">신화 조합 레시피<span>1~6단계 재료 조합표</span></div>
+        <div class="rp-note">게임은 잠시 멈춥니다 · 재료가 모이면 원클릭 조합</div>
+        <button id="recipeClose" class="rp-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="rp-body">
+        <div class="rp-gods" id="rpGods"></div>
+        <div class="rp-main">
+          <div class="rp-chain" id="rpChain"></div>
+          <div class="rp-detail" id="rpDetail"></div>
+        </div>
+      </div>
     </div>
 
     <!-- ============ START ============ -->

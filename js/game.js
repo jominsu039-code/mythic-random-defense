@@ -47,6 +47,27 @@
   }
   function progress() { return loadProgress; }
 
+  /* ---- attack frames (4~6단계 전용 3프레임 시트) : 필요할 때만 내려받는다 ---- */
+  const FRAME_KEYS = {};
+  function preloadFrames(family, level) {
+    const keys = window.atkFrames ? window.atkFrames(family, level) : null;
+    if (!keys) return null;
+    keys.forEach(k => {
+      if (IMG[k] || FRAME_KEYS[k]) return;
+      FRAME_KEYS[k] = true;
+      const img = new Image();
+      img.onload = () => { IMG[k] = img; };
+      img.onerror = () => {};
+      img.src = 'assets/art/' + k + '.webp';
+    });
+    return keys;
+  }
+  function framesReady(keys) {
+    if (!keys) return false;
+    for (const k of keys) if (!IMG[k]) return false;
+    return true;
+  }
+
   /* ------------------------------------------------------------
      hero / enemy data
      ------------------------------------------------------------ */
@@ -173,6 +194,7 @@
     boss: null, bossMax: 1,
     summonAnim: 0, summonCooldown: 0,
     result: null,
+    paused: false,
     passiveAcc: 0
   };
 
@@ -278,7 +300,23 @@
       bob: rand(0, Math.PI * 2),
       facing: 1,
       attack: 0, flash: 0, spawnT: 0.45,
+      atk: null, atkDur: 0,
+      frames: preloadFrames(family, level),
       kills: 0, merging: 0
+    };
+  }
+
+  /* 공격 모션 타임라인: 준비 → 방출 → 복귀 */
+  const ATK_PREP = 0.30, ATK_REL = 0.54;
+  function atkPhase(u) {
+    if (!u.atk) return null;
+    const p = u.atk.t / u.atk.dur;
+    return {
+      p,
+      stage: p < ATK_PREP ? 'prepare' : p < ATK_REL ? 'release' : 'recover',
+      k: p < ATK_PREP ? p / ATK_PREP
+        : p < ATK_REL ? (p - ATK_PREP) / (ATK_REL - ATK_PREP)
+          : (p - ATK_REL) / (1 - ATK_REL)
     };
   }
 
@@ -316,6 +354,7 @@
     const newLevel = b.level + 1;
     b.level = newLevel;
     b.def = window.buildDef(b.family, newLevel);
+    b.frames = preloadFrames(b.family, newLevel);
     b.cd = Math.min(b.cd, 0.2);
     b.merging = 0.55;
     b.flash = 1;
@@ -354,6 +393,103 @@
     floater(u.x, u.y - 90, '+' + fmt(val), '#ffd98a', 30, true);
     ring(u.x, u.y - 20, '#ffd98a', 8, 70, 0.4, 3);
     toast('영웅을 판매했습니다 (+' + fmt(val) + 'G)');
+  }
+
+  /* ------------------------------------------------------------
+     재료 조합 (레시피 패널)
+     ------------------------------------------------------------ */
+  function inventory() {
+    const inv = {};
+    for (const f of FAMILIES) inv[f] = [0, 0, 0, 0, 0, 0, 0];
+    for (const u of game.units) {
+      if (!inv[u.family]) inv[u.family] = [0, 0, 0, 0, 0, 0, 0];
+      inv[u.family][u.level] = (inv[u.family][u.level] || 0) + 1;
+    }
+    return inv;
+  }
+
+  function craftInfo(family, level) {
+    const rc = window.recipeOf ? window.recipeOf(family, level) : null;
+    if (!rc) return null;
+    const inv = inventory()[family] || [0, 0, 0, 0, 0, 0, 0];
+    const parts = rc.parts.map(p => ({
+      level: p.level, count: p.count, note: p.note, name: p.name,
+      have: inv[p.level] || 0, need: p.count,
+      ok: (inv[p.level] || 0) >= p.count
+    }));
+    const free = SLOTS.some(s => !s.unit);
+    return {
+      family, level, name: rc.name, cards: rc.cards, parts, free,
+      ok: parts.every(p => p.ok) && free
+    };
+  }
+
+  function craft(family, level) {
+    if (game.phase !== 'playing') { toast('전투 중에만 조합할 수 있습니다'); return false; }
+    const info = craftInfo(family, level);
+    if (!info) return false;
+    const missing = info.parts.filter(p => !p.ok);
+    if (missing.length) {
+      toast('재료 부족 · ' + missing.map(p => p.note + ' ' + p.have + '/' + p.need).join(' · '));
+      return false;
+    }
+    const slot = SLOTS.find(s => !s.unit);
+    if (!slot) { toast('필드에 자리가 없습니다'); return false; }
+
+    for (const p of info.parts) {
+      let need = p.count;
+      for (let i = game.units.length - 1; i >= 0 && need > 0; i--) {
+        const u = game.units[i];
+        if (u.family !== family || u.level !== p.level) continue;
+        if (u.slot) u.slot.unit = null;
+        game.units.splice(i, 1);
+        if (game.selected === u) { game.selected = null; UI().hideUnit && UI().hideUnit(); }
+        need--;
+      }
+    }
+
+    const nu = makeUnit(family, level, slot);
+    nu.spawnT = 0;
+    nu.merging = 0.55;
+    nu.flash = 1;
+    slot.unit = nu;
+    game.units.push(nu);
+    game.bestLevel = Math.max(game.bestLevel, level);
+
+    const big = level >= 5;
+    ring(slot.x, slot.y - 20, big ? '#fff2c0' : '#ffe08a', 20, big ? 240 : 140, 0.75, big ? 10 : 6);
+    burst(slot.x, slot.y - 70, big ? 64 : 28, big ? '#ffe9a8' : '#ffd98a', big ? 560 : 340, { grav: -60, lifeMul: 1.3 });
+    game.effects.push({ kind: 'pillar', x: slot.x, y: slot.y, life: 0.65, max: 0.65, color: big ? '#ffe9a8' : '#ffd98a' });
+    if (big) {
+      banner(level === 6 ? '최종 진화' : '신격 각성');
+      game.shake = 22;
+      A.mythic();
+    } else {
+      A.merge();
+      game.shake = Math.min(game.shake + 8, 16);
+    }
+    floater(slot.x, slot.y - 150, nu.def.stageTitle, big ? '#fff4c0' : '#ffe6a0', big ? 40 : 32, true);
+    game.selected = nu;
+    UI().showUnit && UI().showUnit(nu);
+    toast(nu.def.stageTitle + ' 조합 완료');
+    UI().recipeRefresh && UI().recipeRefresh();
+    return true;
+  }
+
+  // 가능한 한 가장 높은 단계까지 반복 조합
+  function autoCraft(family) {
+    let made = 0;
+    for (let guard = 0; guard < 40; guard++) {
+      let picked = 0;
+      for (let lv = 6; lv >= 2; lv--) {
+        const info = craftInfo(family, lv);
+        if (info && info.ok) { picked = lv; break; }
+      }
+      if (!picked) break;
+      if (!craft(family, picked)) break;
+      made++;
+    }
+    return made;
   }
 
   /* ------------------------------------------------------------
@@ -583,8 +719,10 @@
     if (!tgt) return false;
     const crit = Math.random() < 0.16;
     const dmg = heroDmg(u) * (crit ? 1.85 : 1);
-    u.cd = u.def.rate[u.level];
-    u.attack = 0.3;
+    const rate = u.def.rate[u.level];
+    u.cd = rate;
+    u.atkDur = clamp(rate * 0.95, 0.24, 0.62);
+    u.atk = { t: 0, dur: u.atkDur };
     u.flash = 0.9;
     u.facing = tgt.x >= u.x ? 1 : -1;
 
@@ -682,6 +820,10 @@
       u.flash = Math.max(0, u.flash - dt);
       u.spawnT = Math.max(0, u.spawnT - dt);
       u.merging = Math.max(0, u.merging - dt);
+      if (u.atk) {
+        u.atk.t += dt;
+        if (u.atk.t >= u.atk.dur) u.atk = null;
+      }
       // ease toward target slot
       u.x += (u.tx - u.x) * Math.min(1, dt * 14);
       u.y += (u.ty - u.y) * Math.min(1, dt * 14);
@@ -879,7 +1021,8 @@
     if (opts.rot) ctx.rotate(opts.rot);
     if (opts.scale) ctx.scale(opts.scale, opts.scale);
     if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
-    ctx.drawImage(c, -w / 2, -dh, w, dh);
+    const sy = opts.sy || 1;
+    ctx.drawImage(c, -w / 2, -dh, w, dh * sy);
     ctx.restore();
   }
 
@@ -1280,13 +1423,30 @@
   function drawUnitsOne(u) {
     const h = 112 + Math.min(u.level, 6) * 9;
     const bob = Math.sin(u.bob * 2.1) * 2.0;
-    const lung = u.attack > 0 ? Math.sin((1 - u.attack / 0.3) * Math.PI) * 9 : 0;
-    let sx = u.x, sy = u.y;
-    if (game.drag && game.drag.unit === u) { sx = game.drag.x; sy = game.drag.y; }
+    const ph = atkPhase(u);
+    let lung = 0, sy = 1, imgKey = u.def.img, atkFrame = false;
+    if (ph) {
+      if (ph.stage === 'prepare') {
+        lung = -8 * ph.k;
+        sy = 1 - 0.05 * ph.k;
+      } else if (ph.stage === 'release') {
+        lung = -8 + 26 * Math.min(1, ph.k * 1.7);
+        sy = 1.05;
+      } else {
+        lung = 18 * (1 - ph.k);
+        sy = 1 - 0.035 * Math.sin(ph.k * Math.PI);
+      }
+      if (u.frames && framesReady(u.frames)) {
+        imgKey = u.frames[ph.stage === 'prepare' ? 0 : ph.stage === 'release' ? 1 : 2];
+        atkFrame = true;
+      }
+    }
+    let sx = u.x, sy0 = u.y;
+    if (game.drag && game.drag.unit === u) { sx = game.drag.x; sy0 = game.drag.y; }
 
     if (game.drag && game.drag.unit === u && game.hoverSlot) {
       const s = game.hoverSlot;
-      const ok = !s.unit || (s.unit !== u && s.unit.type === u.type && s.unit.level === u.level);
+      const ok = !s.unit || (s.unit !== u && s.unit.family === u.family && s.unit.level === u.level && s.unit.level < 6);
       ctx.save();
       ctx.strokeStyle = ok ? 'rgba(255,216,130,0.95)' : 'rgba(120,170,255,0.6)';
       ctx.lineWidth = 3;
@@ -1307,12 +1467,12 @@
 
     const PP = window.__prof || (window.__prof = {});
     let _t = performance.now();
-    shadowEllipse(sx, sy + 2, 44 + u.level * 3, 12 + u.level, 0.55);
+    shadowEllipse(sx, sy0 + 2, 44 + u.level * 3, 12 + u.level, 0.55);
     PP.p_shadow = (PP.p_shadow || 0) + performance.now() - _t; _t = performance.now();
 
     if (u.level >= 5) {
       ctx.save();
-      ctx.translate(sx, sy - 6);
+      ctx.translate(sx, sy0 - 6);
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 92);
       g.addColorStop(0, 'rgba(255,220,140,0.30)');
@@ -1331,14 +1491,16 @@
       ctx.strokeStyle = 'rgba(180,230,255,0.8)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 20 + (1 - u.spawnT / 0.45) * 70, 9 + (1 - u.spawnT / 0.45) * 26, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy0, 20 + (1 - u.spawnT / 0.45) * 70, 9 + (1 - u.spawnT / 0.45) * 26, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    drawSprite(u.def.img, sx + u.facing * lung, sy + bob, h, {
+    drawSprite(imgKey, sx + u.facing * lung, sy0 + bob, atkFrame ? h * 1.12 : h, {
       alpha: u.spawnT > 0 ? 0.35 + (1 - u.spawnT / 0.45) * 0.65 : 1,
-      white: u.flash > 0.4,
+      white: !atkFrame && u.flash > 0.4,
+      flip: u.facing < 0,
+      sy,
       maxW: 120
     });
     PP.p_sprite = (PP.p_sprite || 0) + performance.now() - _t; _t = performance.now();
@@ -1349,7 +1511,7 @@
     const pip = pipSprite(u.level >= 5 ? '#fff6cf' : u.level >= 3 ? '#ffd98a' : '#9fd8ff');
     for (let i = 0; i < pips; i++) {
       const px = sx - totalW / 2 + i * (pw + gap);
-      ctx.drawImage(pip, px - 0.5, sy - 6, pw + 1, pw + 1);
+      ctx.drawImage(pip, px - 0.5, sy0 - 6, pw + 1, pw + 1);
     }
     PP.p_pips = (PP.p_pips || 0) + performance.now() - _t; _t = performance.now();
 
@@ -1359,7 +1521,7 @@
       ctx.strokeStyle = 'rgba(150,240,255,0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(sx, sy + 2, 48, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy0 + 2, 48, 16, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -1460,7 +1622,7 @@
       // tap-merge when another unit is already selected
       if (game.selected && game.selected !== u) {
         const s = game.selected;
-        if (s.type === u.type && s.level === u.level && s.level < 4) {
+        if (s.family === u.family && s.level === u.level && s.level < 6) {
           mergeUnits(s, u);
           return;
         }
@@ -1485,7 +1647,7 @@
       d.y = clamp(p.y, FIELD.y + 40, FIELD.y + FIELD.h + 10);
       game.hoverSlot = nearestSlot({ x: p.x, y: p.y });
       const s = game.hoverSlot;
-      const ok = s && (!s.unit || (s.unit !== d.unit && s.unit.type === d.unit.type && s.unit.level === d.unit.level));
+      const ok = s && (!s.unit || (s.unit !== d.unit && s.unit.family === d.unit.family && s.unit.level === d.unit.level && s.unit.level < 6));
       UI().dragHint && UI().dragHint(!!(s && s.unit && ok));
     }
   }
@@ -1508,11 +1670,11 @@
         u.slot = s;
         u.tx = s.x; u.ty = s.y;
         A.click();
-      } else if (s.unit !== u && s.unit.type === u.type && s.unit.level === u.level && s.unit.level < 4) {
+      } else if (s.unit !== u && s.unit.family === u.family && s.unit.level === u.level && s.unit.level < 6) {
         mergeUnits(u, s.unit);
       } else {
         u.tx = u.slot.x; u.ty = u.slot.y;
-        if (s.unit !== u) toast(s.unit.type === u.type ? '단계가 달라 합성할 수 없습니다' : '같은 영웅끼리만 합성됩니다');
+        if (s.unit !== u) toast(s.unit.family === u.family ? '단계가 달라 합성할 수 없습니다' : '같은 신의 인연끼리만 합성됩니다');
       }
     } else {
       u.tx = u.slot.x; u.ty = u.slot.y;
@@ -1536,7 +1698,9 @@
     dt = Math.min(dt, 0.05);
 
     const tu = performance.now();
-    if (game.phase === 'playing') {
+    if (game.paused) {
+      // 레시피 패널을 열면 전투만; 그림은 계속 그림
+    } else if (game.phase === 'playing') {
       const steps = game.speed;
       update(dt * steps);
     } else {
@@ -1595,6 +1759,7 @@
       return true;
     },
     setSpeed(s) { game.speed = s; },
+    setPaused(v) { game.paused = !!v; },
     addGold(n) { game.gold += n; },
     skipToBossWave() {
       // test helper: jump straight to a clean boss wave
@@ -1628,6 +1793,22 @@
       return e;
     },
     unitCount: () => game.units.length,
+    inventory,
+    craftInfo,
+    craft,
+    autoCraft,
+    recipeOf: (f, l) => (window.recipeOf ? window.recipeOf(f, l) : null),
+    atkProbe() {
+      return game.units.filter(u => u.atk).map(u => {
+        const ph = atkPhase(u);
+        const idx = ph ? (ph.stage === 'prepare' ? 0 : ph.stage === 'release' ? 1 : 2) : -1;
+        return {
+          family: u.family, level: u.level, stage: ph ? ph.stage : null,
+          frame: idx, frameKey: (u.frames && idx >= 0) ? u.frames[idx] : null,
+          hasFrames: !!(u.frames && framesReady(u.frames))
+        };
+      });
+    },
     debugSetLevel(i, lv) {
       const s = SLOTS[i];
       if (s && s.unit) {

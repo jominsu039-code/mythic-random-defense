@@ -117,6 +117,55 @@
   const FAMILIES = Object.keys(GODS);
   const defCache = new Map();
 
+  /* ------------------------------------------------------------
+     공격 3프레임 (PREPARE → RELEASE → RECOVER)
+     4~6단계 공격 시트만 존재하므로 그 단계 유닛에만 프레임을 붙인다.
+     ------------------------------------------------------------ */
+  const ATK_MIN = 4;
+  function atkFrames(family, level) {
+    if (level < ATK_MIN) return null;
+    const lv = Math.min(6, level);
+    return [1, 2, 3].map(i => 'atk_' + family + '_' + lv + '_' + i);
+  }
+
+  /* ------------------------------------------------------------
+     1~6단계 재료 조합 레시피
+     확정 수량(사용자 시안 v2.2):
+       4단계 ← 3단계 3종 ×1        (1단계 기준 9장)
+       5단계 ← 같은 신 4단계 ×2     (18장)
+       6단계 ← 5단계 ×2 + 4단계 ×2 + 3단계 ×1 2종   (60장)
+     그 아래는 같은 계보로 2단계 ← 1단계 ×2, 3단계 ← 2단계 ×1 + 1단계 ×1.
+     ------------------------------------------------------------ */
+  const RECIPE_RULES = {
+    2: [{ level: 1, count: 2, note: '인연 2체' }],
+    3: [{ level: 2, count: 1, note: '2단계' }, { level: 1, count: 1, note: '1단계' }],
+    4: [{ level: 3, count: 3, note: '3단계 3종' }],
+    5: [{ level: 4, count: 2, note: '4단계 2체' }],
+    6: [{ level: 5, count: 2, note: '5단계 2체' }, { level: 4, count: 2, note: '4단계 2체' },
+        { level: 3, count: 2, note: '3단계 2종' }]
+  };
+
+  // 1단계 카드 몇 장이 드는지 (큐브 비용 표시용)
+  const CARD_COST = { 1: 1, 2: 2, 3: 3, 4: 9, 5: 18, 6: 60 };
+
+  function stageName(family, level) {
+    const g = GODS[family];
+    if (!g) return '';
+    // 유닛 카드와 같은 이름(진화 칭호)을 쓴다 — 1~2단계는 인연 칭호
+    return g.titles[level - 1] || g.name;
+  }
+
+  function recipeOf(family, level) {
+    const rule = RECIPE_RULES[level];
+    if (!rule) return null;
+    return {
+      family, level,
+      name: stageName(family, level),
+      cards: CARD_COST[level],
+      parts: rule.map(p => ({ level: p.level, count: p.count, note: p.note, name: stageName(family, p.level) }))
+    };
+  }
+
   function avail(k) {
     return !window.ART_AVAILABLE || window.ART_AVAILABLE.indexOf(k) >= 0;
   }
@@ -190,4 +239,9 @@
   window.bondName = bondName;
   window.spriteKey = spriteKey;
   window.spriteList = spriteList;
+  window.atkFrames = atkFrames;
+  window.recipeOf = recipeOf;
+  window.stageName = stageName;
+  window.RECIPE_RULES = RECIPE_RULES;
+  window.CARD_COST = CARD_COST;
 })();

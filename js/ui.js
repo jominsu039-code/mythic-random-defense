@@ -139,6 +139,160 @@
   }
   function hideResult() { el.resultOverlay.classList.add('is-hidden'); }
 
+  /* ---------------- recipe panel ---------------- */
+  const rp = {
+    panel: $('recipePanel'), gods: $('rpGods'), chain: $('rpChain'), detail: $('rpDetail'),
+    openBtn: $('recipeBtn'), closeBtn: $('recipeClose'),
+    family: 'zeus', level: 4, open: false
+  };
+
+  function spr(family, level) {
+    return 'assets/art/' + (window.spriteKey ? window.spriteKey(family, level) : 'god_' + family + '_' + level) + '.webp';
+  }
+  function nameOf(family, level) {
+    return window.stageName ? window.stageName(family, level) : (window.GODS[family] || {}).name || '';
+  }
+  const TIER_NM = ['', '1단계', '2단계', '3단계', '4단계', '5단계', '6단계'];
+
+  function buildGods() {
+    if (!window.FAMILIES) return;
+    rp.gods.innerHTML = '';
+    window.FAMILIES.forEach(f => {
+      const b = document.createElement('button');
+      b.className = 'rp-god' + (f === rp.family ? ' on' : '');
+      b.dataset.family = f;
+      b.innerHTML = '<img src="' + spr(f, 4) + '" alt=""><span><b>' + (window.GODS[f] || {}).name +
+        '</b><i>' + nameOf(f, 6) + '</i></span>';
+      b.addEventListener('click', () => {
+        rp.family = f;
+        Array.from(rp.gods.children).forEach(el => el.classList.toggle('on', el.dataset.family === f));
+        render();
+      });
+      rp.gods.appendChild(b);
+    });
+  }
+
+  function ownedCount(family, level) {
+    const M = G();
+    if (!M || !M.inventory) return 0;
+    const inv = M.inventory()[family] || [];
+    return inv[level] || 0;
+  }
+
+  function buildChain() {
+    rp.chain.innerHTML = '';
+    for (let lv = 1; lv <= 6; lv++) {
+      const d = document.createElement('div');
+      const own = ownedCount(rp.family, lv);
+      const cards = (window.CARD_COST || {})[lv] || 1;
+      d.className = 'rp-step' + (lv === rp.level ? ' on' : '');
+      d.dataset.level = lv;
+      d.innerHTML =
+        '<span class="lv">' + lv + '</span>' +
+        '<img src="' + spr(rp.family, lv) + '" alt="">' +
+        '<div class="nm">' + nameOf(rp.family, lv) + '</div>' +
+        '<div class="own' + (own ? '' : ' no') + '">보유 ' + own + '</div>' +
+        '<div class="cards">1단계 ' + cards + '장</div>';
+      d.addEventListener('click', () => {
+        rp.level = lv;
+        render();
+      });
+      rp.chain.appendChild(d);
+    }
+  }
+
+  function buildDetail() {
+    const M = G();
+    const fam = rp.family, lv = rp.level;
+    const gm = (window.GODS || {})[fam] || {};
+    if (lv === 1) {
+      rp.detail.innerHTML =
+        '<div class="rp-dhead"><h3>' + nameOf(fam, 1) + ' · 1단계 인연</h3>' +
+        '<span class="sub">' + gm.name + ' 계보의 기본 카드</span></div>' +
+        '<div class="rp-legend">1단계는 소환으로만 얻습니다. 같은 신의 1단계를 2체 모으면 2단계,' +
+        ' 2단계 1체 + 1단계 1체면 3단계가 됩니다. 4단계부터가 실제 신격 조합입니다.</div>';
+      return;
+    }
+    const info = M && M.craftInfo ? M.craftInfo(fam, lv) : null;
+    const rc = info || (window.recipeOf ? window.recipeOf(fam, lv) : null);
+    if (!rc) { rp.detail.innerHTML = ''; return; }
+    const parts = info ? info.parts : (rc.parts || []).map(p => ({
+      level: p.level, count: p.count, note: p.note, name: p.name, have: ownedCount(fam, p.level), need: p.count,
+      ok: ownedCount(fam, p.level) >= p.count
+    }));
+    const rows = parts.map(p =>
+      '<div class="rp-part' + (p.ok ? ' ok' : '') + '">' +
+      '<img src="' + spr(fam, p.level) + '" alt="">' +
+      '<div class="pi"><div class="pn">' + p.name + ' · ' + TIER_NM[p.level] + '</div>' +
+      '<div class="pd">' + (p.note || '') + '</div></div>' +
+      '<div class="pq">' + p.have + ' / ' + p.need + '</div></div>').join('');
+
+    const canCraft = !!(info && info.ok);
+
+    // 이 신의 1~6단계 레시피 표 (2~6단계 행)
+    let table = '';
+    for (let lv2 = 2; lv2 <= 6; lv2++) {
+      const rc2 = window.recipeOf ? window.recipeOf(fam, lv2) : null;
+      if (!rc2) continue;
+      const need = rc2.parts.map(p => p.name + ' ' + TIER_NM[p.level] + ' ×' + p.count).join(' + ');
+      table += '<div class="rp-row' + (lv2 === lv ? ' cur' : '') + '">' +
+        '<span class="rl">' + lv2 + '</span>' +
+        '<span class="rn">' + need + '</span>' +
+        '<span class="rc">1단계 ' + rc2.cards + '장</span></div>';
+    }
+
+    rp.detail.innerHTML =
+      '<div class="rp-dhead"><h3>' + nameOf(fam, lv) + ' · ' + TIER_NM[lv] + ' 조합</h3>' +
+      '<span class="sub">' + gm.name + ' 계보</span>' +
+      '<span class="cards">1단계 카드 ' + rc.cards + '장</span></div>' +
+      '<div class="rp-parts">' + rows + '</div>' +
+      '<div class="rp-actions">' +
+      '<button class="rp-btn" id="rpCraft"' + (canCraft ? '' : ' disabled') + '>조합 실행</button>' +
+      '<button class="rp-btn ghost" id="rpAuto">가능한 만큼 조합</button>' +
+      '<span class="rp-tip">' + (info && !info.free ? '필드에 빈 자리가 없습니다' :
+        canCraft ? '재료가 모였습니다 · 바로 조합할 수 있습니다' : '재료가 부족합니다 (보유 / 필요)') + '</span>' +
+      '</div>' +
+      '<div class="rp-table-head">1~6단계 재료 조합표 · ' + gm.name + ' 계보</div>' +
+      '<div class="rp-table">' + table + '</div>' +
+      '<div class="rp-legend">같은 신의 유닛끼리 필드에서 겹쳐 합성하는 기존 방식도 그대로 됩니다.</div>';
+
+    const c = $('rpCraft');
+    if (c) c.addEventListener('click', () => {
+      window.AudioEngine && window.AudioEngine.click();
+      if (M && M.craft) M.craft(fam, lv);
+      render();
+    });
+    const a = $('rpAuto');
+    if (a) a.addEventListener('click', () => {
+      window.AudioEngine && window.AudioEngine.click();
+      const n = M && M.autoCraft ? M.autoCraft(fam) : 0;
+      if (!n) toast('조합할 수 있는 재료가 없습니다');
+      render();
+    });
+  }
+
+  function render() {
+    buildChain();
+    buildDetail();
+  }
+
+  function openRecipe() {
+    const M = G();
+    if (!M) return;
+    if (!window.FAMILIES) return;
+    rp.open = true;
+    rp.panel.classList.remove('is-hidden');
+    buildGods();
+    render();
+    if (M.setPaused) M.setPaused(true);
+  }
+  function closeRecipe() {
+    rp.open = false;
+    rp.panel.classList.add('is-hidden');
+    const M = G();
+    if (M && M.setPaused) M.setPaused(false);
+  }
+
   /* ---------------- wiring ---------------- */
   const G = () => window.Mythic;
 
@@ -201,6 +355,16 @@
       if (win) G().nextChapter(); else G().restart();
     });
 
+    if (rp.openBtn) rp.openBtn.addEventListener('click', () => {
+      window.AudioEngine && window.AudioEngine.click();
+      if (rp.open) closeRecipe(); else openRecipe();
+    });
+    if (rp.closeBtn) rp.closeBtn.addEventListener('click', () => {
+      window.AudioEngine && window.AudioEngine.click();
+      closeRecipe();
+    });
+    if (rp.panel) rp.panel.addEventListener('pointerdown', e => e.stopPropagation());
+
     // audio unlock on any gesture
     ['pointerdown', 'touchstart', 'keydown'].forEach(ev =>
       window.addEventListener(ev, () => window.AudioEngine && window.AudioEngine.resume(), { once: true, passive: true }));
@@ -209,6 +373,9 @@
     window.addEventListener('keydown', e => {
       if (!G()) return;
       if (e.repeat) return;
+      if (e.key === 'Escape' && rp.open) { closeRecipe(); return; }
+      if (e.key === 'r' || e.key === 'R') { if (rp.open) closeRecipe(); else openRecipe(); return; }
+      if (rp.open) return;
       if (e.code === 'Space' || e.key === 's' || e.key === 'S') { e.preventDefault(); G().summon(); }
       if (e.key === 'f' || e.key === 'F') { G().setSpeed(G().state().speed === 1 ? 2 : 1); el.speedLabel.textContent = G().state().speed + 'x'; }
       if (e.key === 'm' || e.key === 'M') el.soundBtn.click();
@@ -217,6 +384,8 @@
 
   window.UI = {
     update, showUnit, hideUnit, toast, banner, showResult, hideResult,
+    openRecipe, closeRecipe, recipeRefresh: render,
+    isRecipeOpen: () => rp.open,
     dragHint(on) { el.dragHint.classList.toggle('is-hidden', !on); },
     flashSummon(lvl) {
       el.summonBtn.animate(
