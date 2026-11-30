@@ -531,7 +531,7 @@ body{display:flex;align-items:center;justify-content:center}
   box-shadow:inset 0 0 0 1px rgba(231,196,121,.35),inset 0 2px 8px rgba(0,0,0,.8);overflow:hidden}
 .ls-fill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:8px;
   background:linear-gradient(90deg,#a9711f,#e7c479 40%,#fff4cc 62%,#e7c479 100%);
-  box-shadow:0 0 18px rgba(255,206,120,.75),0 0 40px rgba(255,170,60,.35);transition:width .22s ease-out}
+  box-shadow:0 0 18px rgba(255,206,120,.75),0 0 40px rgba(255,170,60,.35)}
 .ls-shine{position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 2px,transparent 2px 22px);opacity:.35}
 .ls-ticks{position:absolute;left:0;right:0;top:-7px;height:26px;display:flex;justify-content:space-between;pointer-events:none}
 .ls-ticks i{width:2px;height:7px;background:rgba(231,196,121,.35);margin-top:19px;transition:background .2s,box-shadow .2s}
