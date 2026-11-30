@@ -35,7 +35,9 @@
           <div class="uc-stats">
             <span id="ucDmg">공격 220</span><span class="dot">·</span>
             <span id="ucRng">사거리 250</span>
+            <span id="ucRate">주기 1.2s</span>
           </div>
+          <div id="ucSkills" class="uc-skills"></div>
         </div>
         <button id="sellBtn" class="uc-sell"><span>판매</span><b id="sellPrice">+180</b></button>
       </div>
@@ -60,7 +62,7 @@
       <div id="goldHud" class="gold-hud">
         <div class="coin"></div>
         <span id="goldNum">0</span>
-        <span class="gold-inc" id="goldInc">+3/s</span>
+        <span class="gold-inc" id="goldInc">+6/s</span>
       </div>
 
       <!-- boss bar -->
@@ -77,10 +79,22 @@
           <span class="sb-cost"><i class="mini-coin"></i><span id="oddsCost">250</span></span>
         </button>
 
+        <button id="lineageBtn" class="side-btn lineage-btn">
+          <span class="sb-title">계열 소환</span>
+          <span class="sb-lv" id="lineageLv">전체</span>
+          <span class="sb-cost"><span>그리스/북유럽</span></span>
+        </button>
+
         <button id="recipeBtn" class="side-btn recipe-btn">
-          <span class="sb-title">조합표</span>
-          <span class="sb-lv">1~6단계</span>
-          <span class="sb-cost"><span>재료 조합</span></span>
+          <span class="sb-title">조합소</span>
+          <span class="sb-lv">정식 인연</span>
+          <span class="sb-cost"><span>R</span></span>
+        </button>
+
+        <button id="oracleBtn" class="side-btn oracle-btn">
+          <span class="sb-title">신탁 소환</span>
+          <span class="sb-lv">3단계 인연</span>
+          <span class="sb-cost"><i class="mini-coin"></i><span id="oracleCost">900</span></span>
         </button>
 
         <button id="summonBtn" class="summon-btn">
@@ -106,16 +120,25 @@
     <!-- ============ RECIPE PANEL ============ -->
     <div id="recipePanel" class="recipe-panel is-hidden">
       <div class="rp-head">
-        <div class="rp-title">신화 조합 레시피<span>1~6단계 재료 조합표</span></div>
-        <div class="rp-note">게임은 잠시 멈춥니다 · 재료가 모이면 원클릭 조합</div>
+        <div class="rp-title">정식 인연 조합소<span>1~2단계 재료 30 → 3단계 인연 27 → 최고신 14</span></div>
+        <div class="rp-tabs">
+          <button class="rp-tab on" data-tab="gods">최고신 4~6단계</button>
+          <button class="rp-tab" data-tab="rel">3단계 인연</button>
+          <button class="rp-tab" data-tab="mat">1~2단계 재료</button>
+        </div>
+        <div class="rp-note">M70 정식 조합식 · 재료가 모이면 원클릭 조합 · 열려 있는 동안 전투 정지</div>
         <button id="recipeClose" class="rp-close" aria-label="닫기">✕</button>
       </div>
       <div class="rp-body">
-        <div class="rp-gods" id="rpGods"></div>
+        <div class="rp-list" id="rpList"></div>
         <div class="rp-main">
-          <div class="rp-chain" id="rpChain"></div>
           <div class="rp-detail" id="rpDetail"></div>
         </div>
+      </div>
+      <div class="rp-foot">
+        <button id="rpAutoAll" class="rp-btn">가능한 만큼 자동 조합</button>
+        <span id="rpStockInfo" class="rp-stock"></span>
+        <span class="rp-legend-inline">보관함 유닛도 재료로 쓰입니다 · 빈 자리는 자동 배치</span>
       </div>
     </div>
 
@@ -127,11 +150,11 @@
         </div>
         <h1 class="game-title">신화 랜덤 디펜스</h1>
         <div class="game-sub">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
-        <p class="start-desc">14신의 <b>인연</b>을 소환해 같은 신끼리 합성,<br><b>6단계 최종 진화</b>까지 각성시켜 신전을 지켜내세요.</p>
+        <p class="start-desc">하위 <b>재료 30명</b>을 소환해 <b>3단계 인연</b>으로 조합하고,<br>정식 조합식으로 <b>최고신 14명</b>의 4~6단계 · <b>56스킬</b>을 깨우세요.</p>
         <div class="chips">
-          <span>⚔️ 14신 · 6단계 진화</span>
-          <span>🛡️ 40기 한도 서바이벌</span>
-          <span>🐉 보스 10종 · 챕터 진행</span>
+          <span>⚔️ 최고신 14 · 56스킬</span>
+          <span>🔗 정식 인연 조합 20식</span>
+          <span>🐉 30웨이브 · 네임드/보스</span>
         </div>
         <button id="startBtn" class="btn-gold big">신전 입장</button>
         <div class="start-foot">가로 모드 · 터치/마우스 지원 · WebAudio 사운드</div>
