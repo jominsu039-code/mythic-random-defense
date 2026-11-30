@@ -51,9 +51,9 @@
 
   /* ---- 최고신 4~6단계 공격 3프레임 (필요할 때만) ---- */
   const FRAME_KEYS = {};
-  function preloadFrames(family, level) {
-    if (!family || level < 4) return null;
-    const keys = window.atkFrames ? window.atkFrames(family, level) : null;
+  function preloadFrames(def) {
+    if (!def || def.tier < 4) return null;
+    const keys = window.motionFrames ? window.motionFrames(def) : null;
     if (!keys) return null;
     keys.forEach(k => {
       if (IMG[k] || FRAME_KEYS[k]) return;
@@ -97,11 +97,28 @@
     skeleton: { img: 'skeleton', speed: 46, gold: 5, h: 72, w: 46 },
     brute: { img: 'brute', speed: 36, gold: 12, h: 88, w: 56 }
   };
+  /* 보스 3포즈 (01 준비 → 02 공격 → 03 회복) — 첫 등장 때 지연 로드 */
+  const BOSS_FRAME = {};
+  function preloadBossPoses(key) {
+    if (!key) return null;
+    if (BOSS_FRAME[key]) return BOSS_FRAME[key];
+    const keys = [1, 2, 3].map(i => 'bosspose_' + key + '_' + i);
+    keys.forEach(k => {
+      if (IMG[k]) return;
+      const img = new Image();
+      img.onload = () => { IMG[k] = img; };
+      img.onerror = () => {};
+      img.src = 'assets/art/' + k + '.webp';
+    });
+    BOSS_FRAME[key] = keys;
+    return keys;
+  }
+
   BOSSES.forEach((b, i) => {
     ASSETS['boss_' + b.key] = 'assets/art/boss_' + b.key + '.webp';
     ENEMIES['boss:' + b.key] = {
       img: 'boss_' + b.key, speed: 25 + (i % 4) * 2, gold: 140 + i * 10,
-      h: 168 + (i % 3) * 12, w: 112, boss: true, name: b.name
+      h: 168 + (i % 3) * 12, w: 112, boss: true, name: b.name, key: b.key
     };
   });
 
@@ -359,7 +376,7 @@
       slot, x: slot.x, y: slot.y, tx: slot.x, ty: slot.y,
       cd: rand(0.05, 0.4), bob: rand(0, Math.PI * 2), facing: 1,
       attack: 0, flash: 0, spawnT: 0.4, atk: null, atkDur: 0,
-      frames: preloadFrames(def.family, def.tier),
+      frames: preloadFrames(def),
       fx: (window.MOTION ? window.MOTION.spec(def) : null),
       kills: 0, merging: 0, buff: null,
       skillCd: [rand(1, 2.2), rand(2, 3.4), rand(3, 4.6), rand(4, 6)],
@@ -1289,11 +1306,12 @@
     if (item.type.startsWith('named:')) {
       const bk = item.type.slice(6);
       const bd = ENEMIES['boss:' + bk];
-      def = { img: bd.img, speed: 30, gold: 60, h: Math.round(bd.h * 0.72), w: Math.round(bd.w * 0.8), named: true, name: item.name };
+      def = { img: bd.img, speed: 30, gold: 60, h: Math.round(bd.h * 0.72), w: Math.round(bd.w * 0.8), named: true, name: item.name, key: bk };
     } else {
       def = ENEMIES[item.type];
     }
     if (!def) return;
+    if (def.key) preloadBossPoses(def.key);
     const e = {
       id: nextId(), type: item.type, def,
       maxHp: item.hp, hp: item.hp,
@@ -1841,8 +1859,22 @@
     const bob = Math.sin(game.time * 7 + e.id) * (def.boss ? 2.5 : 3.2);
     let alpha = 1;
     if (e.born > 0) alpha = 1 - e.born / 0.35;
-    drawSprite(def.img, e.x, e.y + bob, h, {
-      flip, alpha, white: e.flash > 0, maxW: def.boss ? 250 : e.named ? 160 : 90
+
+    /* 보스 3포즈 순환: 걷기 → 포효/공격 → 회복 */
+    let imgKey = def.img, lunge = 0;
+    if (def.key) {
+      const keys = BOSS_FRAME[def.key];
+      if (keys && framesReady(keys)) {
+        const cyc = 4.4;
+        const p = ((game.time + (e.id % 11) * 0.37) % cyc) / cyc;
+        if (p < 0.60) imgKey = keys[0];
+        else if (p < 0.74) { imgKey = keys[1]; lunge = Math.sin((p - 0.60) / 0.14 * Math.PI) * (def.boss ? 16 : 10); }
+        else if (p < 0.86) imgKey = keys[2];
+        else imgKey = keys[0];
+      }
+    }
+    drawSprite(imgKey, e.x + (flip ? -lunge : lunge), e.y + bob, h, {
+      flip, alpha, white: e.flash > 0, maxW: def.boss ? 260 : e.named ? 170 : 90
     });
 
     // 상태 표시
@@ -2252,7 +2284,14 @@
     let lung = mpose.dx, riseY = mpose.dy, rot = mpose.rot, sy = mpose.sy, sxScale = mpose.sx;
     let imgKey = u.def.img, atkFrame = false;
     if (ph && u.frames && framesReady(u.frames)) {
-      imgKey = u.frames[ph.stage === 'prepare' ? 0 : ph.stage === 'release' ? 1 : 2];
+      const n = u.frames.length;
+      let idx;
+      if (n === 4) {                    // 원본 4포즈: 준비 → 사이프레임 → 방출 → 회복
+        idx = ph.stage === 'prepare' ? (ph.k < 0.55 ? 0 : 1) : ph.stage === 'release' ? 2 : 3;
+      } else {                          // 연속 프레임(예: 토르 12프레임 GIF)
+        idx = Math.min(n - 1, Math.floor(ph.p * n));
+      }
+      imgKey = u.frames[idx];
       atkFrame = true;
     }
     let sx = u.x, sy0 = u.y;

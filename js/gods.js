@@ -470,4 +470,13 @@
     const lv = Math.min(6, level);
     return [1, 2, 3].map(i => 'atk_' + family + '_' + lv + '_' + i);
   };
+  /* v5 : 사용자 원본 포즈 시트에서 뽑은 4프레임 공격 모션.
+     토르 4단계는 GIF(22657) 12프레임을 그대로 쓴다. */
+  const THOR12 = Array.from({ length: 12 }, (_, i) => 'thor12_' + String(i + 1).padStart(2, '0'));
+  window.motionFrames = function (def) {
+    if (!def || def.tier < 4) return null;
+    if (def.god === 'thor' && def.tier === 4) return THOR12.slice();
+    return [1, 2, 3, 4].map(i => 'atk4_' + def.family + '_' + def.tier + '_' + i);
+  };
+  window.THOR12 = THOR12;
 })();

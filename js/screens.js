@@ -14,9 +14,11 @@
 
   const el = {
     loading: $('loadingScreen'), lsFill: $('lsFill'), lsPct: $('lsPct'), lsTip: $('lsTip'), lsTicks: $('lsTicks'),
-    lobby: $('lobbyScreen'), lineup: $('lobbyLineup'),
+    lsBg: document.querySelector('.ls-bg'),
+    lobby: $('lobbyScreen'), lineup: $('lobbyEmblems'),
     start: $('lobbyStart'), startLabel: $('lobbyStartLabel'), startSub: $('lobbyStartSub'),
     codexBtn: $('lobbyCodex'), recipeBtn: $('lobbyRecipe'), settingsBtn: $('lobbySettings'),
+    soundBtn: $('lobbySound'),
     record: $('lbRecord'), chapterNum: $('lbChapterNum'), chapterName: $('lbChapterName'), waveCount: $('lbWaveCount'),
     codex: $('codexPanel'), cxList: $('cxList'), cxDetail: $('cxDetail'), cxFoot: $('cxFoot'), cxClose: $('codexClose'),
     settings: $('settingsPanel'), stClose: $('settingsClose'), stSound: $('stSound'), stSoundVal: $('stSoundVal'),
@@ -87,32 +89,38 @@
   }
 
   /* ---------------- 로비 ---------------- */
+  /* 로딩 배경 : 사용자 제작 세계관 배경 8종 중 매번 하나 */
+  function pickLoadingBg() {
+    if (!el.lsBg) return 1;
+    const n = 1 + Math.floor(Math.random() * 8);
+    el.lsBg.style.backgroundImage = "url('assets/load_bg_" + n + ".webp')";
+    return n;
+  }
+
+  /* 최고신 14 엠블럼 프리즈 (사용자 원본 아이콘) */
   function buildLineup() {
     if (!el.lineup || !M()) return;
-    const order = ['zeus', 'poseidon', 'hades', 'athena', 'ares', 'apollo', 'artemis',
-      'odin', 'thor', 'freyja', 'loki', 'tyr', 'heimdall', 'hekate'];
-    const families = M().GOD_ORDER.slice();
-    const greek = ['zeus', 'poseidon', 'hades', 'athena', 'ares', 'apollo', 'artemis', 'hekate'];
-    const norse = ['odin', 'thor', 'freya', 'loki', 'tyr', 'heimdall'];
-    const line = greek.concat(norse);
+    const line = ['zeus', 'poseidon', 'hades', 'athena', 'ares', 'apollo', 'artemis', 'hekate',
+      'odin', 'thor', 'freya', 'loki', 'tyr', 'heimdall'];
     el.lineup.innerHTML = '';
     line.forEach((f, i) => {
-      const d = M().nodeDef('god:' + f + ':' + (i % 3 === 0 ? 5 : 6));
+      const d = M().nodeDef('god:' + f + ':6');
+      const g = (M().GODS && M().GODS[f]) ? M().GODS[f] : null;
       if (!d) return;
-      const mid = Math.abs(i - (line.length - 1) / 2) / ((line.length - 1) / 2);
-      const h = 150 - mid * 62;
-      const wrap = document.createElement('div');
-      wrap.className = 'lu' + (i === 0 || i === line.length - 1 ? ' hi' : '');
-      wrap.style.animationDelay = (i * 0.22) + 's';
+      const b = document.createElement('button');
+      b.title = (g ? g.name : f) + ' · 도감 열기';
+      b.dataset.fam = f;
       const img = document.createElement('img');
-      img.src = d.file;
-      img.alt = d.name;
-      img.style.height = h + 'px';
-      const nm = document.createElement('span');
-      nm.textContent = d.name;
-      wrap.appendChild(img);
-      wrap.appendChild(nm);
-      el.lineup.appendChild(wrap);
+      img.src = 'assets/art/emblem_' + f + '.webp';
+      img.alt = g ? g.name : f;
+      b.appendChild(img);
+      b.addEventListener('click', () => {
+        if (window.AudioEngine) AudioEngine.click();
+        state.cxSel = d.id;
+        openCodex('god');
+        renderCodexList(); renderCodexDetail();
+      });
+      el.lineup.appendChild(b);
     });
   }
 
@@ -144,6 +152,7 @@
     if (state.screen === 'lobby' && !opts.force) return;
     state.screen = 'lobby';
     if (el.loading) el.loading.classList.add('is-hidden');
+    document.body.classList.add('in-lobby');
     closeCodex(true); closeSettings(true);
     buildLineup();
     refreshLobby();
@@ -255,7 +264,13 @@
     const d = it.def;
     const sp = window.MOTION ? window.MOTION.spec(d) : null;
     const motion = sp ? '<div class="cx-motion">공격 모션 <em>' + sp.archName + '</em>' +
-      '<em>' + (sp.sig ? '시그니처 · ' + sp.sig : '속성 · ' + sp.proj) + '</em></div>' : '';
+      '<em>' + (sp.sig ? '시그니처 · ' + sp.sig : '속성 · ' + sp.proj) + '</em>' +
+      (d.tier >= 4 ? '<em>원본 4포즈 프레임</em>' : '') + '</div>' : '';
+    /* GIF 원본 4종은 도감에서 실제 모션 미리보기로 재생 */
+    const PREVIEW = { kon: 'kon', briareus: 'briareus', orion: 'orion', thor: 'thor' };
+    const prevKey = PREVIEW[it.id];
+    const preview = prevKey ? '<img class="cx-preview" src="assets/art/preview_' + prevKey + '.webp" alt="' +
+      (d.title || d.name) + ' 공격 모션 미리보기">' : '';
     let html = '<div class="cx-hero"><div class="cx-portrait"><img src="' + d.file + '" alt=""></div><div class="cx-info">' +
       '<div class="cx-name">' + (d.title || d.name) + '</div>' +
       '<div class="cx-meta"><span class="gold">' + (TIER_LABEL[d.tier] || '') + '</span>' +
@@ -264,7 +279,8 @@
       '<span>주기 ' + d.rate + 's</span></div>' +
       '<div class="cx-ab"><b>' + (d.kind === 'god' ? '역할' : '고유 능력') + '</b>' + (d.abilityText || d.role) + '</div>' +
       motion +
-      '</div></div>';
+      '</div></div>' +
+      (preview ? '<div class="cx-prev-wrap"><span>원본 모션 미리보기</span>' + preview + '</div>' : '');
     if (it.skills) {
       html += '<div class="cx-skills" style="grid-template-columns:1fr 1fr">' + it.skills.map(s =>
         '<div class="cx-skill"><b>' + s.n + '</b><i>' + s.t + '단계 · ' + (s.cd > 0 ? s.cd + 's' : '상시') + '</i><p>' + s.d + '</p></div>'
@@ -289,11 +305,11 @@
     el.cxDetail.innerHTML = html;
   }
 
-  function openCodex() {
-    state.cxTab = 'mat';
-    state.cxSel = null;
+  function openCodex(tab) {
+    state.cxTab = tab || 'mat';
+    if (!tab) state.cxSel = null;
     if (el.codex) el.codex.classList.remove('is-hidden');
-    document.querySelectorAll('.cx-tab').forEach(t => t.classList.toggle('on', t.dataset.cx === 'mat'));
+    document.querySelectorAll('.cx-tab').forEach(t => t.classList.toggle('on', t.dataset.cx === state.cxTab));
     renderCodexList(); renderCodexDetail();
     if (window.AudioEngine) AudioEngine.click();
   }
@@ -328,6 +344,15 @@
       if (window.UI && UI.openRecipe) { UI.openRecipe(); if (el.recipe) el.recipe.classList.add('above'); }
     });
     if (el.settingsBtn) el.settingsBtn.addEventListener('click', openSettings);
+    if (el.soundBtn) el.soundBtn.addEventListener('click', () => {
+      if (window.AudioEngine) {
+        AudioEngine.init();
+        AudioEngine.setMuted(!AudioEngine.muted);
+        if (!AudioEngine.muted) AudioEngine.click();
+      }
+      el.soundBtn.style.opacity = (window.AudioEngine && AudioEngine.muted) ? '.55' : '1';
+      syncSettings();
+    });
     if (el.cxClose) el.cxClose.addEventListener('click', () => closeCodex());
     if (el.stClose) el.stClose.addEventListener('click', () => closeSettings());
 
@@ -400,6 +425,7 @@
   function boot() {
     if (!window.Mythic) { setTimeout(boot, 60); return; }
     state.motionFx = true;
+    state.loadingBg = pickLoadingBg();
     wire();
     bootLoading();
     if (window.UI) {

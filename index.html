@@ -166,45 +166,36 @@
       <div class="ls-foot"><span>CHAPTER I · 올림포스 신전</span><span>1~6단계 99유닛 · 최고신 56스킬 · 30 웨이브</span></div>
     </div>
 
-    <!-- ============ LOBBY ============ -->
+    <!-- ============ LOBBY (v5 · 사용자 원본 시안 이식) ============ -->
     <div id="lobbyScreen" class="screen lobby-screen is-hidden">
       <div class="lb-bg"></div>
-      <div class="lb-veil"></div>
-      <div class="lb-beam"></div>
+      <div class="lb-mote"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="lb-archglow"></div>
 
-      <div class="lb-top">
-        <div class="lb-chapter">
-          <span class="lb-ch" id="lbChapterNum">CHAPTER I</span>
-          <b id="lbChapterName">올림포스 신전</b>
-          <span class="lb-wave" id="lbWaveCount">30 WAVES</span>
-        </div>
-        <div class="lb-record" id="lbRecord">최고 도달 · WAVE 1</div>
+      <div class="lb-subtitle">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
+
+      <div class="lb-chapter">
+        <span class="lb-ch" id="lbChapterNum">CHAPTER I</span>
+        <b id="lbChapterName">올림포스 신전</b>
+        <span class="lb-wave" id="lbWaveCount">30 WAVES</span>
       </div>
+      <div class="lb-record" id="lbRecord">최고 도달 · WAVE 1</div>
 
-      <div class="lb-lineup" id="lobbyLineup"></div>
-
-      <div class="lb-center">
-        <div class="lb-emblem">
-          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><path d="M66 18 36 62h18l-4 40 34-52H66l4-32Z"/></svg>
-        </div>
-        <h1 class="lb-title">신화 랜덤 디펜스</h1>
-        <div class="lb-sub">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
-        <p class="lb-desc">하위 <b>재료 30명</b>을 소환해 <b>3단계 인연</b>으로 조합하고,<br>정식 조합식으로 <b>최고신 14명</b>의 4~6단계 · <b>56스킬</b>을 깨우세요.</p>
+      <div class="lb-chips-top">
+        <button id="lobbySettings" class="lb-chip"><svg viewBox="0 0 24 24" class="ic"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 3.5c0-.5-1-1.4-1.6-1.5l-1.7-.3-.9-1.6.6-1.6c.2-.6-.6-1.9-1.1-2.1l-1.5.6c-.6-.5-1.2-.9-2-1.1L11.5 2h-1l-.7 1.7c-.8.2-1.4.6-2 1.1l-1.5-.6c-.5.2-1.3 1.5-1.1 2.1l.6 1.6-.9 1.6-1.7.3C2.6 10.6 1.6 11.5 1.6 12s1 1.4 1.6 1.5l1.7.3.9 1.6-.6 1.6c-.2.6.6 1.9 1.1 2.1l1.5-.6c.6.5 1.2.9 2 1.1L10.5 22h1l.7-1.7c.8-.2 1.4-.6 2-1.1l1.5.6c.5-.2 1.3-1.5 1.1-2.1l-.6-1.6.9-1.6 1.7-.3c.6-.1 1.6-1 1.6-1.5Z"/></svg><span>설정</span></button>
+        <button id="lobbySound" class="lb-chip sq"><svg viewBox="0 0 24 24" class="ic"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8v2.1a7 7 0 0 1 0 11.8V20a9 9 0 0 0 0-16Z"/></svg><span>사운드</span></button>
       </div>
 
       <div class="lb-actions">
-        <button id="lobbyStart" class="lb-btn primary"><span class="lb-glow"></span><b id="lobbyStartLabel">전투 시작</b><small id="lobbyStartSub">CHAPTER I · 올림포스 신전</small></button>
         <button id="lobbyCodex" class="lb-btn"><b>영웅·신화 도감</b><small>1~6단계 99유닛 · 56스킬</small></button>
+        <button id="lobbyStart" class="lb-btn primary"><span class="lb-glow"></span><b id="lobbyStartLabel">전투 시작</b><small id="lobbyStartSub">CHAPTER I · 올림포스 신전</small></button>
         <button id="lobbyRecipe" class="lb-btn"><b>정식 인연 조합표</b><small>M70 계보 20식 · 14신</small></button>
-        <button id="lobbySettings" class="lb-btn"><b>설정·사운드</b><small>WebAudio · 배속 · 화면</small></button>
       </div>
 
-      <div class="lb-chips">
-        <span>⚔️ 전 캐릭터 고유 공격 모션</span>
-        <span>🔗 정식 인연 조합 20식</span>
-        <span>🐉 30웨이브 · 네임드/보스</span>
+      <div class="lb-frieze">
+        <div class="lb-emblems" id="lobbyEmblems"></div>
+        <div class="lb-frieze-txt">최고신 14 · 하위 재료 30 · 3단계 인연 27 — 엠블럼을 누르면 도감이 열립니다 · Space 시작 · R 조합소</div>
       </div>
-      <div class="lb-foot">가로 모드 · 터치/마우스 지원 · Space 소환 · R 조합소</div>
     </div>
 
     <!-- ============ CODEX ============ -->
