@@ -472,11 +472,26 @@
   };
   /* v5 : 사용자 원본 포즈 시트에서 뽑은 4프레임 공격 모션.
      토르 4단계는 GIF(22657) 12프레임을 그대로 쓴다. */
+  /* v6 : 사용자 원본 포즈 시트에서 뽑은 5프레임 공격 모션(준비·충전·방출·타격·회복).
+     v5의 '두 포즈 45% 알파 블렌드' 사이프레임은 유령처럼 겹쳐 보여 폐기했다. */
   const THOR12 = Array.from({ length: 12 }, (_, i) => 'thor12_' + String(i + 1).padStart(2, '0'));
   window.motionFrames = function (def) {
     if (!def || def.tier < 4) return null;
     if (def.god === 'thor' && def.tier === 4) return THOR12.slice();
-    return [1, 2, 3, 4].map(i => 'atk4_' + def.family + '_' + def.tier + '_' + i);
+    return [1, 2, 3, 4, 5].map(i => 'atk5_' + def.family + '_' + def.tier + '_' + i);
   };
   window.THOR12 = THOR12;
+  /* 계열 표기 (제우스처럼 family 값이 신 id인 경우 GODS의 pantheon을 따른다) */
+  window.pantheonOf = function (family) {
+    if (!family) return '';
+    if (PANTHEON[family]) return PANTHEON[family];
+    const g = GODS[family];
+    return g && g.pantheon ? (PANTHEON[g.pantheon] || '') : '';
+  };
+  window.pantheonLabel = function (family) {
+    const p = window.pantheonOf(family);
+    return p ? p + ' 계열' : '';
+  };
+  M70.pantheonOf = window.pantheonOf;
+  M70.pantheonLabel = window.pantheonLabel;
 })();

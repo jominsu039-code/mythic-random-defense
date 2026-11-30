@@ -92,22 +92,31 @@
 
   const CACHE = {};
 
+  /** 단계별 모션 배율 — 1단계는 작게, 6단계는 크게(타격 스윙·도약·오라·궤적). */
+  function stageMul(tier) {
+    if (tier >= 4) return 1.45 + 0.24 * (tier - 4);      // 4:1.45 · 5:1.69 · 6:1.93
+    return 0.62 + 0.27 * tier;                           // 1:0.89 · 2:1.16 · 3:1.43
+  }
+
   function spec(def) {
     if (!def) return null;
     const key = def.id || (def.img + '|' + def.tier);
     if (CACHE[key]) return CACHE[key];
     const el = ELEM[def.family] || ELEM.zeus;
     const r = hash(key);
+    const tier = def.tier || 1;
+    const mul = stageMul(tier);
+    const power = 0.72 + 0.21 * tier;                     // 궤적·오라·링 크기 배율
     let sp;
-    if (def.tier >= 4 && def.god) {
+    if (tier >= 4 && def.god) {
       const g = GOD_MOTION[def.god] || GOD_MOTION.zeus;
       const a = ARCH[g.arch];
       sp = {
         kind: 'god', god: def.god, arch: g.arch, archName: a.name, elem: def.family,
         c1: el.c1, c2: el.c2, glow: el.glow, proj: el.proj, hit: el.hit, sig: g.sig,
-        prep: g.hold, rel: g.rel, dash: g.dash, rise: g.rise, rot: a.rot, squ: a.squ,
-        trail: g.trail || a.trail, dur: a.dur, ghost: a.ghost, jump: a.jump,
-        tilt: 0.06 + r * 0.05, span: 0.85 + r * 0.3
+        prep: g.hold, rel: g.rel, dash: g.dash * mul, rise: g.rise * mul, rot: a.rot * mul * 0.8,
+        squ: a.squ * mul, trail: g.trail || a.trail, dur: a.dur, ghost: a.ghost, jump: a.jump,
+        tilt: 0.06 + r * 0.05, span: 0.85 + r * 0.3, tier, power
       };
     } else {
       const archKey = UNIT_ARCH[def.id] || 'sword';
@@ -116,9 +125,9 @@
         kind: def.kind || 'unit', arch: archKey, archName: a.name, elem: def.family,
         c1: el.c1, c2: el.c2, glow: el.glow, proj: el.proj, hit: el.hit, sig: null,
         prep: a.prep + (r - 0.5) * 0.06, rel: a.rel + (r - 0.5) * 0.05,
-        dash: a.dash * (0.85 + r * 0.35), rise: a.rise * (0.8 + r * 0.4),
-        rot: a.rot * (0.7 + r * 0.7), squ: a.squ, trail: a.trail, dur: a.dur,
-        ghost: a.ghost, jump: a.jump, tilt: 0.05 + r * 0.06, span: 0.8 + r * 0.4
+        dash: a.dash * (0.85 + r * 0.35) * mul, rise: a.rise * (0.8 + r * 0.4) * mul,
+        rot: a.rot * (0.7 + r * 0.7) * mul * 0.85, squ: Math.min(0.2, a.squ * mul), trail: a.trail,
+        dur: a.dur, ghost: a.ghost, jump: a.jump, tilt: 0.05 + r * 0.06, span: 0.8 + r * 0.4, tier, power
       };
     }
     CACHE[key] = sp;
@@ -182,12 +191,12 @@
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 26;
+    ctx.shadowBlur = 18;
     ctx.beginPath(); pathFn(); ctx.stroke();
     ctx.restore();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = Math.min(1, a * 0.95);
+    ctx.globalAlpha = Math.min(1, a * 0.8);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = Math.max(1.6, width * 0.34);
     ctx.beginPath(); pathFn(); ctx.stroke();
@@ -200,8 +209,10 @@
     const t = (window.Mythic && window.Mythic.state) ? window.Mythic.state().time : 0;
     const col = sp.c1, col2 = sp.c2, glow = sp.glow;
     const dir = facing >= 0 ? 1 : -1;
+    const K = 0.9 + ((sp.power || 1) - 1) * 0.22;
     ctx.save();
-    ctx.translate(u.x, u.y);
+    ctx.translate(u.x, u.y - 10 * (K - 1));
+    ctx.scale(K, K);
 
     if (stage === 'prepare') {
       const a = 0.30 + 0.55 * k;
@@ -241,7 +252,7 @@
       } else if (sp.trail === 'bow') {
         const pull = 30 * (1 - k);
         pathStroke(ctx, () => ctx.arc(dir * 24, -68, 44, -1.35, 1.35, dir < 0), a, 7, col2, glow);
-        pathStroke(ctx, () => { ctx.moveTo(dir * 40, -68); ctx.lineTo(dir * (60 + 260 * k), -68); }, a * 0.8, 3, '#ffffff', glow);
+        pathStroke(ctx, () => { ctx.moveTo(dir * 40, -68); ctx.lineTo(dir * (54 + 150 * k), -68); }, a * 0.8, 3, '#ffffff', glow);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = a * 0.9;
@@ -254,21 +265,22 @@
         ctx.stroke();
         ctx.restore();
       } else if (sp.trail === 'glyph') {
-        for (let i = 0; i < 3; i++) {
-          const rr = 30 + i * 18 + k * 34;
-          pathStroke(ctx, () => ctx.ellipse(0, -12 - i * 10, rr, rr * 0.42, t * 0.6 + i, 0, Math.PI * 2),
-            a * (0.9 - i * 0.22), 3.6 - i * 0.5, i === 0 ? '#ffffff' : col, glow);
+        /* 시전 궤적 : 회전하는 얇은 마법진 2겹 + 빨려드는 불티(예전 거대한 고리 3겹 대사) */
+        for (let i = 0; i < 2; i++) {
+          const rr = 24 + i * 14 + k * 20;
+          pathStroke(ctx, () => ctx.ellipse(0, -26 - i * 8, rr, rr * 0.5, t * 0.8 + i * 1.1, 0, Math.PI * 2),
+            a * (0.55 - i * 0.18), 2.2 - i * 0.6, i === 0 ? col : glow, glow, i !== 0);
         }
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 8; i++) {
-          const aa = i / 8 * Math.PI * 2 + k * 2.6;
-          const rr = 38 + k * 40;
-          ctx.globalAlpha = a;
+        for (let i = 0; i < 6; i++) {
+          const aa = i / 6 * Math.PI * 2 + t * 1.4;
+          const rr = (44 + k * 30) * (1 - k * 0.55);
+          ctx.globalAlpha = a * 0.8;
           ctx.fillStyle = i % 2 ? col : '#ffffff';
-          ctx.shadowColor = glow; ctx.shadowBlur = 12;
+          ctx.shadowColor = glow; ctx.shadowBlur = 8;
           ctx.beginPath();
-          ctx.arc(Math.cos(aa) * rr, -42 + Math.sin(aa) * rr * 0.5, 3.2 + (1 - k) * 3, 0, Math.PI * 2);
+          ctx.arc(Math.cos(aa) * rr, -44 + Math.sin(aa) * rr * 0.45, 2.4, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -741,6 +753,234 @@
   }
 
   /* ------------------------------------------------------------
+     단계별 오라·임팩트 (1~6단계 차이를 화면에서 분명하게)
+     ------------------------------------------------------------ */
+  function ringPath(ctx, rx, ry, rot) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(1, rx), Math.max(1, ry), rot || 0, 0, Math.PI * 2);
+  }
+
+  function stageAura(ctx, u, ph, sp) {
+    if (!u || !sp) return;
+    const tier = u.tier || 1;
+    const glow = sp.glow || '#ffe0a0';
+    const c1 = sp.c1 || '#ffffff';
+    const t = (window.Mythic && window.Mythic.state) ? window.Mythic.state().time : 0;
+    const K = 0.8 + ((sp.power || 1) - 1) * 0.45;
+    const R = (16 + tier * 2.6) * K;
+    ctx.save();
+    ctx.translate(u.x, u.y + 2);
+    ctx.globalCompositeOperation = 'lighter';
+
+    /* 3단계 이상 : 발밑 룬 링 상시 */
+    if (tier >= 3) {
+      ctx.globalAlpha = 0.14 + 0.06 * Math.sin(t * 2.4 + u.bob);
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.6;
+      ringPath(ctx, R, R * 0.36); ctx.stroke();
+      if (tier >= 4) {
+        /* 회전하는 룬 호 3개 (점선 대신 얇은 호 — 바닥이 지저분해 보이지 않게) */
+        for (let i = 0; i < 3; i++) {
+          const a0 = t * 0.9 + i * (Math.PI * 2 / 3);
+          ctx.globalAlpha = 0.10;
+          ctx.strokeStyle = glow;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, R * 1.26, R * 1.26 * 0.46, 0, a0, a0 + 0.62);
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (!ph) { ctx.restore(); return; }
+    const { stage, k } = ph;
+
+    if (stage === 'prepare') {
+      /* 기 모으기 : 위에서 내려오는 수렴 링 */
+      const n = Math.min(2, tier - 2);
+      for (let i = 0; i < n; i++) {
+        const rr = R * (2.1 - 1.25 * k) * (1 - i * 0.24);
+        ctx.globalAlpha = (0.10 + 0.30 * k) * (1 - i * 0.2);
+        ctx.strokeStyle = i === 0 ? '#ffffff' : c1;
+        ctx.lineWidth = (1.6 + tier * 0.35) * K;
+        ringPath(ctx, rr, rr * (0.34 + i * 0.06));
+        ctx.stroke();
+      }
+      if (tier >= 4) {
+        /* 상승 기류 불티 */
+        for (let i = 0; i < 3 + tier; i++) {
+          const a = i / (3 + tier) * Math.PI * 2 + t * 1.6;
+          const rr = R * (1.15 + 0.5 * Math.sin(t * 3 + i));
+          const yy = -((k * 56 + i * 9) % 70) - 4;
+          ctx.globalAlpha = (0.35 + 0.4 * k) * (1 + yy / 90);
+          ctx.fillStyle = i % 2 ? c1 : glow;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rr, yy, 1.8 + tier * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (stage === 'release') {
+      /* 타격 순간 : 단계만큼 넓게 터지는 충격 테 + 파편 */
+      const e = Math.min(1, k * 1.25);
+      ctx.globalAlpha = (1 - e) * 0.9;
+      ctx.strokeStyle = c1;
+      ctx.lineWidth = (3.2 + tier * 0.8) * K * (1 - e * 0.55);
+      ringPath(ctx, R * (0.7 + e * (1.5 + tier * 0.16)), R * (0.7 + e * (1.5 + tier * 0.16)) * 0.38);
+      ctx.stroke();
+      ctx.globalAlpha = (1 - e) * 0.6;
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = (2 + tier * 0.4) * K;
+      ringPath(ctx, R * (0.4 + e * (1.0 + tier * 0.12)), R * (0.4 + e * (1.0 + tier * 0.12)) * 0.34);
+      ctx.stroke();
+      const n = Math.min(10, tier * 2);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (u.bob || 0);
+        const d = R * (0.5 + e * (1.7 + tier * 0.15));
+        ctx.globalAlpha = (1 - e) * 0.8;
+        ctx.fillStyle = i % 2 ? '#ffffff' : glow;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * d, Math.sin(a) * d * 0.36 - e * 10, (1.6 + tier * 0.3) * (1 - e), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      /* 6단계 : 바닥에서 솟는 광기둥 */
+      if (tier >= 6) {
+        const rg = ctx.createLinearGradient(0, -10, 0, -150);
+        rg.addColorStop(0, 'rgba(255,255,255,0.30)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = (1 - e) * 0.7;
+        ctx.fillStyle = rg;
+        ctx.fillRect(-16 * K, -150, 32 * K, 145);
+      }
+    } else {
+      ctx.globalAlpha = 0.22 * (1 - k);
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.6;
+      ringPath(ctx, R * (1.6 + 0.4 * k), R * (1.6 + 0.4 * k) * 0.36);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* ------------------------------------------------------------
+     스킬 시전 모션 (평타와 확연히 구분되는 준비 오라 → 폭발)
+     c = { p, name, color, shape }
+     ------------------------------------------------------------ */
+  function drawCast(ctx, u, c, sp, layer) {
+    if (!u || !c) return;
+    const el = sp || {};
+    const tier = u.tier || 4;
+    const col = c.color || el.glow || '#ffe6a0';
+    const t = (window.Mythic && window.Mythic.state) ? window.Mythic.state().time : 0;
+    const p = Math.max(0, Math.min(1, c.p));
+    const K = 0.8 + ((el.power || 1) - 1) * 0.5;
+    const px = u.x + u.facing * 26, py = u.y - 74;
+    const back = layer !== 'front';
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    if (p < 0.55) {
+      /* ── 시전 준비 ── */
+      const q = p / 0.55;
+      if (back) {
+        /* 발밑 룬 링 : 바깥에서 안으로 조여든다 */
+        ctx.save();
+        ctx.translate(u.x, u.y + 2);
+        const R = (34 + tier * 5) * K;
+        for (let i = 0; i < 2; i++) {
+          const rr = R * (1.6 - q * 0.8) * (1 - i * 0.22);
+          ctx.globalAlpha = (0.16 + 0.30 * q) * (1 - i * 0.3);
+          ctx.strokeStyle = i === 0 ? col : '#ffffff';
+          ctx.lineWidth = 2.0 * K;
+          ctx.beginPath(); ctx.ellipse(0, 0, rr, rr * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        /* 룬 눈금 */
+        ctx.globalAlpha = 0.22 + 0.34 * q;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * Math.PI * 2 - t * 1.2;
+          const rr = R * 0.95;
+          const x = Math.cos(a) * rr, y = Math.sin(a) * rr * 0.36;
+          ctx.beginPath();
+          ctx.moveTo(x - 3.5, y - 5); ctx.lineTo(x + 2.5, y); ctx.lineTo(x - 3.5, y + 5);
+          ctx.stroke();
+        }
+        ctx.restore();
+        /* 몸 뒤 빛기둥 */
+        const lg = ctx.createLinearGradient(0, u.y + 2, 0, u.y - 150);
+        lg.addColorStop(0, 'rgba(255,255,255,0)');
+        lg.addColorStop(0.5, col + '2e');
+        lg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = 0.4 + 0.5 * q;
+        ctx.fillStyle = lg;
+        ctx.fillRect(u.x - 12 * K, u.y - 150, 24 * K, 152);
+      } else {
+        /* 손끝 응집 구체 + 빨려드는 불티 */
+        const orb = 3 + 10 * q * (1 + tier * 0.04);
+        ctx.globalAlpha = 0.95;
+        const rg = ctx.createRadialGradient(px, py, 1, px, py, orb * 1.7);
+        rg.addColorStop(0, 'rgba(255,255,255,0.92)');
+        rg.addColorStop(0.34, col);
+        rg.addColorStop(0.66, col + '66');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(px, py, orb * 1.7, 0, Math.PI * 2); ctx.fill();
+        const n = 5 + tier;
+        for (let i = 0; i < n; i++) {
+          const a = i / n * Math.PI * 2 + q * 5;
+          const d = orb * (3.2 - 2.3 * q);
+          ctx.globalAlpha = 0.28 + 0.45 * q;
+          ctx.fillStyle = i % 2 ? '#ffffff' : col;
+          ctx.beginPath();
+          ctx.arc(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.8, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      /* ── 발동 ── */
+      const e = Math.min(1, (p - 0.55) / 0.45);
+      if (back) {
+        /* 캐릭터 뒤 후광 */
+        const fl = Math.sin(Math.min(1, e * 1.7) * Math.PI);
+        const rr2 = 28 + tier * 4;
+        const rg2 = ctx.createRadialGradient(u.x, u.y - 62, 2, u.x, u.y - 62, rr2 * K);
+        rg2.addColorStop(0, 'rgba(255,255,255,' + (0.10 * fl) + ')');
+        rg2.addColorStop(0.45, col + '33');
+        rg2.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rg2;
+        ctx.beginPath(); ctx.arc(u.x, u.y - 62, rr2 * K, 0, Math.PI * 2); ctx.fill();
+      } else {
+        /* 바닥 충격파 2겹 + 방사 광선 */
+        ctx.save();
+        ctx.translate(u.x, u.y + 2);
+        const R = (44 + tier * 6) * K;
+        ctx.globalAlpha = (1 - e) * 0.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.8 * K * (1 - e * 0.6);
+        ctx.beginPath(); ctx.ellipse(0, 0, R * (0.4 + e * 1.2), R * (0.4 + e * 1.2) * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.0 * K;
+        ctx.globalAlpha = (1 - e) * 0.45;
+        ctx.beginPath(); ctx.ellipse(0, 0, R * (0.2 + e * 1.7), R * (0.2 + e * 1.7) * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+        const n = 8 + tier;
+        for (let i = 0; i < n; i++) {
+          const a = i / n * Math.PI * 2;
+          const len = R * (0.5 + e * 0.9);
+          ctx.globalAlpha = (1 - e) * 0.5;
+          ctx.strokeStyle = i % 2 ? '#ffffff' : col;
+          ctx.lineWidth = 1.8 * (1 - e * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8 * 0.4);
+          ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len * 0.4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ------------------------------------------------------------
      조회 API
      ------------------------------------------------------------ */
   function archOf(def) {
@@ -768,6 +1008,7 @@
   window.MOTION = {
     ELEM, ARCH, UNIT_ARCH, GOD_MOTION,
     spec, pose, drawTrail, drawProjectile, drawEffect, hitFx, signFx,
+    stageAura, drawCast, stageMul,
     archOf, table,
     archList: () => Object.keys(ARCH),
     count: () => Object.keys(UNIT_ARCH).length

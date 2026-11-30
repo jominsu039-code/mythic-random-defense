@@ -1225,6 +1225,12 @@
     u.st.lastSkill = sk;
     u.st.lastSkillAt = game.time;
     u.atkDur = 0.34; u.atk = { t: 0, dur: 0.34 };
+    /* 스킬 시전 모션 : 평타와 구분되는 준비 오라 → 발동 폭발 */
+    u.cast = {
+      t: 0, dur: 0.78 + (u.tier >= 6 ? 0.22 : u.tier >= 5 ? 0.12 : 0),
+      name: sk.n, color: col, shape: sk.shape, tier: u.tier, facing: u.facing
+    };
+    u.castFlash = 1;
     game.totalCasts++;
     game.skillLog.push({ t: Math.round(game.time * 10) / 10, family: u.family, tier: u.tier, skill: sk.n, targets: hits.length });
     const statKey = u.family + '|' + sk.n;
@@ -1474,6 +1480,11 @@
       if (u.atk) {
         u.atk.t += dt;
         if (u.atk.t >= u.atk.dur) u.atk = null;
+      }
+      /* 스킬 시전 모션 타이머 */
+      if (u.cast) {
+        u.cast.t += dt;
+        if (u.cast.t >= u.cast.dur) u.cast = null;
       }
       u.x += (u.tx - u.x) * Math.min(1, dt * 14);
       u.y += (u.ty - u.y) * Math.min(1, dt * 14);
@@ -2282,11 +2293,25 @@
     const msp = u.fx || (window.MOTION ? window.MOTION.spec(u.def) : null);
     const mpose = (window.MOTION && ph) ? window.MOTION.pose(msp, ph) : { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0, glow: 0 };
     let lung = mpose.dx, riseY = mpose.dy, rot = mpose.rot, sy = mpose.sy, sxScale = mpose.sx;
+    /* 스킬 시전 중 : 상승 포즈 + 몸 전체 광량 (평타와 확연히 구분) */
+    const cp = u.cast ? {
+      p: Math.min(1, u.cast.t / u.cast.dur), name: u.cast.name, color: u.cast.color, shape: u.cast.shape
+    } : null;
+    if (cp) {
+      const q = Math.min(1, cp.p / 0.55);
+      riseY = riseY * 0.3 - (10 + u.tier * 1.6) * Math.sin(q * Math.PI * 0.5) * (cp.p > 0.55 ? 1 : 1);
+      sxScale = 1 + 0.035 * Math.sin(q * Math.PI * 0.5);
+      sy = 1 + 0.02 * Math.sin(q * Math.PI * 0.5);
+      rot = rot * 0.4;
+    }
     let imgKey = u.def.img, atkFrame = false;
-    if (ph && u.frames && framesReady(u.frames)) {
+    if (!cp && ph && u.frames && framesReady(u.frames)) {
       const n = u.frames.length;
       let idx;
-      if (n === 4) {                    // 원본 4포즈: 준비 → 사이프레임 → 방출 → 회복
+      if (n === 5) {                    // v6 원본 5포즈: 준비 → 충전 → 방출 → 타격 → 회복
+        idx = ph.stage === 'prepare' ? (ph.k < 0.6 ? 0 : 1)
+          : ph.stage === 'release' ? (ph.k < 0.45 ? 2 : 3) : 4;
+      } else if (n === 4) {             // 원본 4포즈: 준비 → 사이프레임 → 방출 → 회복
         idx = ph.stage === 'prepare' ? (ph.k < 0.55 ? 0 : 1) : ph.stage === 'release' ? 2 : 3;
       } else {                          // 연속 프레임(예: 토르 12프레임 GIF)
         idx = Math.min(n - 1, Math.floor(ph.p * n));
@@ -2311,7 +2336,8 @@
     }
 
     shadowEllipse(sx, sy0 + 2, 44 + u.tier * 3, 12 + u.tier, 0.55);
-    if (ph && window.MOTION) window.MOTION.drawTrail(ctx, msp, { x: sx, y: sy0 + bob }, ph, u.facing);
+    if (window.MOTION && window.MOTION.stageAura) window.MOTION.stageAura(ctx, u, ph, msp);
+    if (!cp && ph && window.MOTION) window.MOTION.drawTrail(ctx, msp, { x: sx, y: sy0 + bob }, ph, u.facing);
     /* 잔상 (암살자·로키 계열) */
     if (mpose.ghost > 0.03) {
       ctx.save();
@@ -2351,6 +2377,7 @@
       ctx.restore();
     }
 
+    if (cp && window.MOTION && window.MOTION.drawCast) window.MOTION.drawCast(ctx, u, cp, msp, 'back');
     drawSprite(imgKey, sx + u.facing * lung, sy0 + bob + riseY, atkFrame ? h * 1.12 : h, {
       alpha: u.spawnT > 0 ? 0.35 + (1 - u.spawnT / 0.4) * 0.65 : 1,
       white: !atkFrame && u.flash > 0.4,
@@ -2360,6 +2387,8 @@
       scaleX: sxScale,
       maxW: u.tier >= 4 ? 120 : 96
     });
+    /* 스킬 시전 이펙트(캐릭터 앞) */
+    if (cp && window.MOTION && window.MOTION.drawCast) window.MOTION.drawCast(ctx, u, cp, msp, 'front');
     /* 시전석·발밑 룬 (부유 시전 계열) */
     if (ph && msp && msp.trail === 'glyph') {
       const gl = 0.25 + 0.6 * (ph.stage === 'prepare' ? ph.k : 1);

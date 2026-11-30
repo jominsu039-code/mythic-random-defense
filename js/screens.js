@@ -265,7 +265,7 @@
     const sp = window.MOTION ? window.MOTION.spec(d) : null;
     const motion = sp ? '<div class="cx-motion">공격 모션 <em>' + sp.archName + '</em>' +
       '<em>' + (sp.sig ? '시그니처 · ' + sp.sig : '속성 · ' + sp.proj) + '</em>' +
-      (d.tier >= 4 ? '<em>원본 4포즈 프레임</em>' : '') + '</div>' : '';
+      (d.tier >= 4 ? '<em>원본 5포즈 프레임</em>' : '') + '</div>' : '';
     /* GIF 원본 4종은 도감에서 실제 모션 미리보기로 재생 */
     const PREVIEW = { kon: 'kon', briareus: 'briareus', orion: 'orion', thor: 'thor' };
     const prevKey = PREVIEW[it.id];
@@ -274,7 +274,7 @@
     let html = '<div class="cx-hero"><div class="cx-portrait"><img src="' + d.file + '" alt=""></div><div class="cx-info">' +
       '<div class="cx-name">' + (d.title || d.name) + '</div>' +
       '<div class="cx-meta"><span class="gold">' + (TIER_LABEL[d.tier] || '') + '</span>' +
-      '<span>' + (M().PANTHEON[d.family] || M().GODS[d.family] ? (M().PANTHEON[d.family] || '북유럽') : '') + ' 계열</span>' +
+      '<span>' + (M().pantheonLabel ? M().pantheonLabel(d.family) : '') + '</span>' +
       '<span>공격 ' + Math.round(d.dmg) + '</span><span>사거리 ' + Math.round(d.range) + '</span>' +
       '<span>주기 ' + d.rate + 's</span></div>' +
       '<div class="cx-ab"><b>' + (d.kind === 'god' ? '역할' : '고유 능력') + '</b>' + (d.abilityText || d.role) + '</div>' +
