@@ -98,6 +98,7 @@
     brute: { img: 'brute', speed: 36, gold: 12, h: 88, w: 56 }
   };
   BOSSES.forEach((b, i) => {
+    ASSETS['boss_' + b.key] = 'assets/art/boss_' + b.key + '.webp';
     ENEMIES['boss:' + b.key] = {
       img: 'boss_' + b.key, speed: 25 + (i % 4) * 2, gold: 140 + i * 10,
       h: 168 + (i % 3) * 12, w: 112, boss: true, name: b.name
@@ -1184,7 +1185,7 @@
     const statKey = u.family + '|' + sk.n;
     game.skillStats[statKey] = (game.skillStats[statKey] || 0) + 1;
     if (game.skillLog.length > 40) game.skillLog.shift();
-    floater(u.x, u.y - 124 - Math.random() * 16, sk.n, col, 17);
+    floater(u.x, u.y - 122 - Math.random() * 14, sk.n, col, 15);
     // 스킬별 사운드
     const s = A.skill ? A.skill.bind(A) : (sk.shape === 'chain' ? A.thunder : A.slash);
     try { s && s(); } catch (e) {}
@@ -2593,6 +2594,7 @@
     unitCount: () => game.units.length,
     slots: SLOTS,
     pathAt,
+    images: () => Object.keys(IMG),
     ready: () => assetsReady,
     progress: () => (typeof progress === 'function' ? progress() : 0),
     failed: () => assetsFailed,
