@@ -215,6 +215,8 @@
     passiveAcc: 0,
     lineage: null,                 // 'greek' | 'norse' | null
     skillLog: [],
+    pending: [],
+    motionFx: true,
     skillStats: {},
     autoDeployAcc: 0,
     totalCasts: 0
@@ -358,6 +360,7 @@
       cd: rand(0.05, 0.4), bob: rand(0, Math.PI * 2), facing: 1,
       attack: 0, flash: 0, spawnT: 0.4, atk: null, atkDur: 0,
       frames: preloadFrames(def.family, def.tier),
+      fx: (window.MOTION ? window.MOTION.spec(def) : null),
       kills: 0, merging: 0, buff: null,
       skillCd: [rand(1, 2.2), rand(2, 3.4), rand(3, 4.6), rand(4, 6)],
       st: {
@@ -908,16 +911,29 @@
     }
 
     const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
-    // 시각 효과
+    const sp = u.fx || (window.MOTION ? window.MOTION.spec(u.def) : null);
+    const isGod = u.tier >= 4 && !!u.def.god;
+    // 시각 효과 : 캐릭터별 고유 투사체 · 계열별 피격 이펙트
     if (u.def.atk === 'arrow') {
       game.projectiles.push({
         kind: 'arrow', x: u.x + 20 * u.facing, y: u.y - 74, target: tgt,
         tx: tgt.x, ty: tgt.y - tgt.h * 0.55, speed: 1500, dmg: 0, crit: false, life: 1.2,
+        shape: sp ? sp.proj : 'arrow',
+        c1: sp ? sp.c1 : '#fff4c8', c2: sp ? sp.c2 : '#ffae2e', glow: sp ? sp.glow : '#ffd166',
+        impact: sp,
         payload: { hits, u, slow, vuln, dotSpec }
       });
       A.arrow();
     } else {
-      drawAttackFx(u, tgt, ang, hits.length);
+      if (isGod) {
+        drawAttackFx(u, tgt, ang, hits.length);
+        if (window.MOTION) {
+          const extra = window.MOTION.signFx(u.x, u.y, u.facing, sp) || [];
+          extra.forEach(e => game.effects.push(e));
+        }
+      } else {
+        spawnAttackVisual(u, tgt, sp, ang);
+      }
       hits.forEach(h => dealDamage(h.e, base * h.m, u, Math.random() < 0.1 + ((u.buff && u.buff.crit) || 0)));
       if (slow) hits.forEach(h => applySlow(h.e, slow.p, slow.d));
       if (vuln) hits.forEach(h => applyVuln(h.e, vuln.amp, vuln.d));
@@ -927,6 +943,18 @@
     if (ab.k === 'markSelf' && st.markSelf === 1) st.markSelf = 1;
     if (ab.k === 'prepNext' && st.prep === 0) st.prep = -1; // 예약 표시
     return true;
+  }
+
+  /** 캐릭터별 공격 투사체 (검기·창광·화살·시전 오브·발톱·충격파 등) */
+  function spawnAttackVisual(u, tgt, sp, ang) {
+    if (!sp || !window.MOTION) return;
+    const speed = sp.trail === 'thrust' ? 2200 : sp.trail === 'arc' ? 1900 : sp.trail === 'bow' ? 1750
+      : sp.trail === 'glyph' ? 1250 : sp.trail === 'claw' ? 2050 : sp.trail === 'cross' ? 2400 : 1650;
+    game.projectiles.push({
+      kind: 'mv', x: u.x + u.facing * 24, y: u.y - 64, target: tgt,
+      tx: tgt.x, ty: tgt.y - tgt.h * 0.55, speed, dmg: 0, crit: false, life: 1.0,
+      shape: sp.proj, c1: sp.c1, c2: sp.c2, glow: sp.glow, impact: sp, payload: null
+    });
   }
 
   function drawAttackFx(u, tgt, ang, n) {
@@ -1453,15 +1481,31 @@
       if (u.cd <= 0) {
         const tgt = skillTargetForBasic(u);
         if (tgt) {
+          const sp = u.fx || (window.MOTION ? window.MOTION.spec(u.def) : null);
           u.cd = Math.max(0.12, uRate(u));
-          u.atkDur = clamp(uRate(u) * 0.9, 0.22, 0.6);
+          u.atkDur = clamp(Math.max(uRate(u) * 0.9, sp ? sp.dur : 0.3), 0.24, 0.7);
           u.atk = { t: 0, dur: u.atkDur };
           u.facing = tgt.x >= u.x ? 1 : -1;
           if (u.st) u.st.lastHitAt = game.time;
-          basicAttack(u, tgt);
+          startAttackMotion(u, tgt, sp);
         }
       }
     }
+  }
+
+  /** 공격 모션을 시작하고, 방출(release) 프레임에 실제 타격을 예약한다. */
+  function startAttackMotion(u, tgt, sp) {
+    const delay = u.atkDur * (sp ? sp.rel : 0.5);
+    game.pending = game.pending || [];
+    game.pending.push({
+      t: delay, fn: () => {
+        if (!game.units.includes(u)) return;
+        let target = (tgt && game.enemies.includes(tgt) && tgt.hp > 0) ? tgt : null;
+        if (!target) target = skillTargetForBasic(u);
+        if (!target) return;
+        basicAttack(u, target);
+      }
+    });
   }
 
   function skillTargetForBasic(u, range) {
@@ -1525,6 +1569,10 @@
       const dx = p.tx - p.x, dy = p.ty - p.y;
       const d = Math.hypot(dx, dy);
       if (d < 20 || p.life <= 0 || !p.target) {
+        if (p.impact && window.MOTION) {
+          window.MOTION.hitFx(p.impact, p.tx, p.ty).forEach(fx => game.effects.push(fx));
+          gamespark(p.tx, p.ty, p.glow || '#ffe7b0');
+        }
         if (p.target && game.enemies.includes(p.target) && p.payload) {
           const pl = p.payload;
           pl.hits.forEach(h => dealDamage(h.e, uAtk(pl.u) * h.m, pl.u, Math.random() < 0.12));
@@ -1704,6 +1752,7 @@
     if (opts.flip) ctx.scale(-1, 1);
     if (opts.rot) ctx.rotate(opts.rot);
     if (opts.scale) ctx.scale(opts.scale, opts.scale);
+    if (opts.scaleX && opts.scaleX !== 1) ctx.scale(opts.scaleX, 1);
     if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
     const sy = opts.sy || 1;
     ctx.drawImage(c, -w / 2, -dh, w, dh * sy);
@@ -1980,6 +2029,10 @@
         ctx.globalAlpha = a * 0.8;
         ctx.fillStyle = e.color;
         ctx.beginPath(); ctx.arc(e.x, e.y - k * 46, 6 + k * 14, 0, Math.PI * 2); ctx.fill();
+      } else if (e.kind === 'mv') {
+        ctx.restore();
+        if (window.MOTION) window.MOTION.drawEffect(ctx, e, k, game.time);
+        continue;
       } else if (e.kind === 'aoeCircle') {
         const a = Math.sin(k * Math.PI);
         ctx.globalCompositeOperation = 'lighter';
@@ -2097,8 +2150,18 @@
     ctx.restore();
   }
 
+  function gamespark(x, y, color) {
+    for (let i = 0; i < 6; i++) {
+      game.particles.push({
+        x, y, vx: rand(-90, 90), vy: rand(-120, 20), life: 0.26, max: 0.26,
+        size: rand(1.4, 3.2), color: color || '#ffe7b0', grav: 260, glow: true
+      });
+    }
+  }
+
   function drawProjectiles() {
     for (const p of game.projectiles) {
+      if (p.shape && window.MOTION && window.MOTION.drawProjectile(ctx, p, game.time)) continue;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.ang || 0);
@@ -2184,15 +2247,13 @@
     const h = u.tier >= 4 ? 112 + u.tier * 9 : u.tier === 3 ? 104 : 92;
     const bob = Math.sin(u.bob * 2.1) * 2.0;
     const ph = atkPhase(u);
-    let lung = 0, sy = 1, imgKey = u.def.img, atkFrame = false;
-    if (ph) {
-      if (ph.stage === 'prepare') { lung = -8 * ph.k; sy = 1 - 0.05 * ph.k; }
-      else if (ph.stage === 'release') { lung = -8 + 26 * Math.min(1, ph.k * 1.7); sy = 1.05; }
-      else { lung = 18 * (1 - ph.k); sy = 1 - 0.035 * Math.sin(ph.k * Math.PI); }
-      if (u.frames && framesReady(u.frames)) {
-        imgKey = u.frames[ph.stage === 'prepare' ? 0 : ph.stage === 'release' ? 1 : 2];
-        atkFrame = true;
-      }
+    const msp = u.fx || (window.MOTION ? window.MOTION.spec(u.def) : null);
+    const mpose = (window.MOTION && ph) ? window.MOTION.pose(msp, ph) : { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0, glow: 0 };
+    let lung = mpose.dx, riseY = mpose.dy, rot = mpose.rot, sy = mpose.sy, sxScale = mpose.sx;
+    let imgKey = u.def.img, atkFrame = false;
+    if (ph && u.frames && framesReady(u.frames)) {
+      imgKey = u.frames[ph.stage === 'prepare' ? 0 : ph.stage === 'release' ? 1 : 2];
+      atkFrame = true;
     }
     let sx = u.x, sy0 = u.y;
     if (game.drag && game.drag.unit === u) { sx = game.drag.x; sy0 = game.drag.y; }
@@ -2211,6 +2272,18 @@
     }
 
     shadowEllipse(sx, sy0 + 2, 44 + u.tier * 3, 12 + u.tier, 0.55);
+    if (ph && window.MOTION) window.MOTION.drawTrail(ctx, msp, { x: sx, y: sy0 + bob }, ph, u.facing);
+    /* 잔상 (암살자·로키 계열) */
+    if (mpose.ghost > 0.03) {
+      ctx.save();
+      ctx.globalAlpha = mpose.ghost * 0.55;
+      ctx.globalCompositeOperation = 'lighter';
+      drawSprite(imgKey, sx - u.facing * 34, sy0 + bob, h, {
+        alpha: mpose.ghost * 0.6, flip: u.facing < 0, sy, maxW: u.tier >= 4 ? 120 : 96,
+        tint: msp ? msp.glow : null
+      });
+      ctx.restore();
+    }
 
     if (u.tier >= 5) {
       ctx.save();
@@ -2239,13 +2312,27 @@
       ctx.restore();
     }
 
-    drawSprite(imgKey, sx + u.facing * lung, sy0 + bob, atkFrame ? h * 1.12 : h, {
+    drawSprite(imgKey, sx + u.facing * lung, sy0 + bob + riseY, atkFrame ? h * 1.12 : h, {
       alpha: u.spawnT > 0 ? 0.35 + (1 - u.spawnT / 0.4) * 0.65 : 1,
       white: !atkFrame && u.flash > 0.4,
       flip: u.facing < 0,
       sy,
+      rot: u.facing < 0 ? -rot : rot,
+      scaleX: sxScale,
       maxW: u.tier >= 4 ? 120 : 96
     });
+    /* 시전석·발밑 룬 (부유 시전 계열) */
+    if (ph && msp && msp.trail === 'glyph') {
+      const gl = 0.25 + 0.6 * (ph.stage === 'prepare' ? ph.k : 1);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = gl * (1 - ph.p * 0.5);
+      ctx.strokeStyle = msp.glow;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(sx, sy0 + 2, 34 + Math.sin(game.time * 4) * 3, 12, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(sx, sy0 + 2, 22, 8, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     // 단계 배지
     const badge = TIER_BADGE[u.tier] || '';
@@ -2459,11 +2546,14 @@
   const ATK_PREP = 0.30, ATK_REL = 0.54;
   function atkPhase(u) {
     if (!u.atk) return null;
+    const sp = u.fx;
+    const PREP = sp ? sp.prep : ATK_PREP;
+    const REL = sp ? Math.max(sp.rel, PREP + 0.12) : ATK_REL;
     const p = u.atk.t / u.atk.dur;
     return {
       p,
-      stage: p < ATK_PREP ? 'prepare' : p < ATK_REL ? 'release' : 'recover',
-      k: p < ATK_PREP ? p / ATK_PREP : p < ATK_REL ? (p - ATK_PREP) / (ATK_REL - ATK_PREP) : (p - ATK_REL) / (1 - ATK_REL)
+      stage: p < PREP ? 'prepare' : p < REL ? 'release' : 'recover',
+      k: p < PREP ? p / PREP : p < REL ? (p - PREP) / (REL - PREP) : (p - REL) / (1 - REL)
     };
   }
 
@@ -2534,6 +2624,10 @@
     setLineage(l) { game.lineage = l || null; },
     setSpeed(s) { game.speed = s; },
     setPaused(v) { game.paused = !!v; },
+    setMotionFx(v) { game.motionFx = !!v; },
+    motionFx: () => game.motionFx !== false,
+    motion: () => (window.MOTION ? window.MOTION.table() : null),
+    toLobby() { game.paused = true; },
     addGold(n) { game.gold += n; },
 
     /* ---- 데이터 / 조합 ---- */

@@ -107,6 +107,7 @@
         </button>
 
         <div class="right-stack">
+          <button id="lobbyBtn" class="icon-btn lobby-back" title="로비로"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7Z"/></svg><span>로비로</span></button>
           <button id="speedBtn" class="icon-btn"><span id="speedLabel">1x</span></button>
           <button id="soundBtn" class="icon-btn"><svg viewBox="0 0 24 24" id="soundIcon"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8v2.1a7 7 0 0 1 0 11.8V20a9 9 0 0 0 0-16Z"/></svg></button>
         </div>
@@ -142,22 +143,100 @@
       </div>
     </div>
 
-    <!-- ============ START ============ -->
-    <div id="startOverlay" class="overlay start">
-      <div class="start-inner">
-        <div class="logo-emblem">
+    <!-- ============ LOADING ============ -->
+    <div id="loadingScreen" class="screen loading-screen">
+      <div class="ls-bg"></div>
+      <div class="ls-veil"></div>
+      <div class="ls-rings"><i></i><i></i><i></i></div>
+      <div class="ls-inner">
+        <div class="ls-emblem">
           <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><path d="M66 18 36 62h18l-4 40 34-52H66l4-32Z"/></svg>
         </div>
-        <h1 class="game-title">신화 랜덤 디펜스</h1>
-        <div class="game-sub">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
-        <p class="start-desc">하위 <b>재료 30명</b>을 소환해 <b>3단계 인연</b>으로 조합하고,<br>정식 조합식으로 <b>최고신 14명</b>의 4~6단계 · <b>56스킬</b>을 깨우세요.</p>
-        <div class="chips">
-          <span>⚔️ 최고신 14 · 56스킬</span>
-          <span>🔗 정식 인연 조합 20식</span>
-          <span>🐉 30웨이브 · 네임드/보스</span>
+        <h1 class="ls-title">신화 랜덤 디펜스</h1>
+        <div class="ls-sub">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
+        <div class="ls-bar">
+          <div class="ls-track"><div class="ls-fill" id="lsFill"></div><div class="ls-shine"></div></div>
+          <div class="ls-ticks" id="lsTicks"></div>
         </div>
-        <button id="startBtn" class="btn-gold big">신전 입장</button>
-        <div class="start-foot">가로 모드 · 터치/마우스 지원 · WebAudio 사운드</div>
+        <div class="ls-row">
+          <b id="lsPct">0%</b>
+          <span id="lsTip">고대 신전의 봉인을 푸는 중…</span>
+        </div>
+      </div>
+      <div class="ls-foot"><span>CHAPTER I · 올림포스 신전</span><span>1~6단계 99유닛 · 최고신 56스킬 · 30 웨이브</span></div>
+    </div>
+
+    <!-- ============ LOBBY ============ -->
+    <div id="lobbyScreen" class="screen lobby-screen is-hidden">
+      <div class="lb-bg"></div>
+      <div class="lb-veil"></div>
+      <div class="lb-beam"></div>
+
+      <div class="lb-top">
+        <div class="lb-chapter">
+          <span class="lb-ch" id="lbChapterNum">CHAPTER I</span>
+          <b id="lbChapterName">올림포스 신전</b>
+          <span class="lb-wave" id="lbWaveCount">30 WAVES</span>
+        </div>
+        <div class="lb-record" id="lbRecord">최고 도달 · WAVE 1</div>
+      </div>
+
+      <div class="lb-lineup" id="lobbyLineup"></div>
+
+      <div class="lb-center">
+        <div class="lb-emblem">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><path d="M66 18 36 62h18l-4 40 34-52H66l4-32Z"/></svg>
+        </div>
+        <h1 class="lb-title">신화 랜덤 디펜스</h1>
+        <div class="lb-sub">MYTHIC&nbsp;RANDOM&nbsp;DEFENSE</div>
+        <p class="lb-desc">하위 <b>재료 30명</b>을 소환해 <b>3단계 인연</b>으로 조합하고,<br>정식 조합식으로 <b>최고신 14명</b>의 4~6단계 · <b>56스킬</b>을 깨우세요.</p>
+      </div>
+
+      <div class="lb-actions">
+        <button id="lobbyStart" class="lb-btn primary"><span class="lb-glow"></span><b id="lobbyStartLabel">전투 시작</b><small id="lobbyStartSub">CHAPTER I · 올림포스 신전</small></button>
+        <button id="lobbyCodex" class="lb-btn"><b>영웅·신화 도감</b><small>1~6단계 99유닛 · 56스킬</small></button>
+        <button id="lobbyRecipe" class="lb-btn"><b>정식 인연 조합표</b><small>M70 계보 20식 · 14신</small></button>
+        <button id="lobbySettings" class="lb-btn"><b>설정·사운드</b><small>WebAudio · 배속 · 화면</small></button>
+      </div>
+
+      <div class="lb-chips">
+        <span>⚔️ 전 캐릭터 고유 공격 모션</span>
+        <span>🔗 정식 인연 조합 20식</span>
+        <span>🐉 30웨이브 · 네임드/보스</span>
+      </div>
+      <div class="lb-foot">가로 모드 · 터치/마우스 지원 · Space 소환 · R 조합소</div>
+    </div>
+
+    <!-- ============ CODEX ============ -->
+    <div id="codexPanel" class="codex-panel is-hidden">
+      <div class="cx-head">
+        <div class="cx-title">영웅·신화 도감<span>1~6단계 99유닛 · 최고신 14 × 4스킬 = 56스킬 · 고유 능력 30종</span></div>
+        <div class="cx-tabs">
+          <button class="cx-tab on" data-cx="mat">1~2단계 재료 30</button>
+          <button class="cx-tab" data-cx="rel">3단계 인연 27</button>
+          <button class="cx-tab" data-cx="god">4~6단계 최고신 42</button>
+          <button class="cx-tab" data-cx="skill">56스킬 일람</button>
+        </div>
+        <button id="codexClose" class="rp-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="cx-body">
+        <div class="cx-list" id="cxList"></div>
+        <div class="cx-detail" id="cxDetail"></div>
+      </div>
+      <div class="cx-foot" id="cxFoot">M70 정식 사양 · 하위 재료 30 → 3단계 인연 27 → 최고신 14(4·5·6단계)</div>
+    </div>
+
+    <!-- ============ SETTINGS ============ -->
+    <div id="settingsPanel" class="settings-panel is-hidden">
+      <div class="cx-head">
+        <div class="cx-title">설정 · 사운드<span>게임 환경을 조정합니다</span></div>
+        <button id="settingsClose" class="rp-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="st-body">
+        <button class="st-row" id="stSound"><b>사운드</b><i>효과음 · 합성 BGM</i><span id="stSoundVal">켜짐</span></button>
+        <button class="st-row" id="stSpeed"><b>기본 배속</b><i>전투 진행 속도</i><span id="stSpeedVal">1x</span></button>
+        <button class="st-row" id="stMotion"><b>공격 모션 강조</b><i>캐릭터별 궤적 · 피격 연출</i><span id="stMotionVal">켜짐</span></button>
+        <div class="st-note">사운드는 첫 터치 이후 재생됩니다. 브라우저 정책상 자동 재생이 막히면 전투 시작 시 다시 켜집니다.</div>
       </div>
     </div>
 
@@ -173,7 +252,10 @@
           <div><span>최고 등급</span><b id="resBest">3단계</b></div>
         </div>
         <div class="res-reward is-hidden" id="resReward">보상 · 골드 <b>+400</b> · 신화 소환 1회</div>
-        <button id="resultBtn" class="btn-gold">다음 챕터</button>
+        <div class="res-actions">
+          <button id="resultBtn" class="btn-gold">다음 챕터</button>
+          <button id="resultLobby" class="res-lobby">로비로</button>
+        </div>
       </div>
     </div>
 
@@ -188,7 +270,9 @@
 <script src="js/audio.js"></script>
 <script src="js/manifest.js"></script>
 <script src="js/gods.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
 </body>
 </html>

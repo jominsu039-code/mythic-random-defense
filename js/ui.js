@@ -26,7 +26,7 @@
     speedBtn: $('speedBtn'), speedLabel: $('speedLabel'),
     soundBtn: $('soundBtn'),
     toast: $('toast'), banner: $('banner'), dragHint: $('dragHint'),
-    startOverlay: $('startOverlay'), startBtn: $('startBtn'),
+    loadingScreen: $('loadingScreen'), lobbyScreen: $('lobbyScreen'), lobbyBtn: $('lobbyBtn'),
     resultOverlay: $('resultOverlay'), resultTitle: $('resultTitle'), resultDesc: $('resultDesc'),
     resultKicker: $('resultKicker'), resWave: $('resWave'), resKills: $('resKills'),
     resBest: $('resBest'), resReward: $('resReward'), resultBtn: $('resultBtn')
@@ -381,35 +381,13 @@
   function closeRecipe() {
     rp.open = false;
     rp.panel.classList.add('is-hidden');
-    if (G() && G().setPaused) G().setPaused(false);
+    rp.panel.classList.remove('above');
+    const inLobby = document.body.classList.contains('in-lobby');
+    if (G() && G().setPaused) G().setPaused(inLobby);
   }
 
   /* ---------------- wiring ---------------- */
   function bind() {
-    el.startBtn.addEventListener('click', () => {
-      if (!G()) return;
-      if (!G().ready()) {
-        const t = setInterval(() => {
-          const p = G().progress ? G().progress() : 0;
-          el.startBtn.textContent = '신전 여는 중 ' + p + '%';
-          if (G().ready()) {
-            clearInterval(t);
-            el.startBtn.textContent = '신전 입장';
-            begin();
-          }
-        }, 120);
-        return;
-      }
-      begin();
-    });
-
-    function begin() {
-      window.AudioEngine && window.AudioEngine.init();
-      el.startOverlay.classList.add('is-hidden');
-      G().start();
-      setTimeout(() => toast('재료를 소환해 3단계 인연 → 최고신 4~6단계로 조합하세요 (조합소 R)'), 700);
-    }
-
     el.summonBtn.addEventListener('click', () => {
       window.AudioEngine && window.AudioEngine.click();
       G().summon();
