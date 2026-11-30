@@ -805,7 +805,7 @@
     g.drawImage(img, 0, 0, c.width, c.height);
     if (white) {
       g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = 'rgba(255,255,255,0.82)';
+      g.fillStyle = 'rgba(255,255,255,0.62)';
       g.fillRect(0, 0, c.width, c.height);
     }
     spriteCache.set(k, c);

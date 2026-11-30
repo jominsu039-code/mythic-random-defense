@@ -143,7 +143,7 @@ body{display:flex;align-items:center;justify-content:center}
   padding:2px 7px;border-radius:10px}
 
 /* ---------------- boss bar ---------------- */
-.boss-bar{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:580px;z-index:6;text-align:center;
+.boss-bar{position:absolute;left:50%;top:176px;transform:translateX(-50%);width:580px;z-index:6;text-align:center;
   padding:8px 18px 10px;border-radius:12px;background:linear-gradient(180deg,rgba(12,20,34,.78),rgba(6,10,18,.82));
   box-shadow:0 0 0 1px rgba(201,154,62,.45),0 8px 24px rgba(0,0,0,.45);
   animation:cardIn .3s ease-out}
